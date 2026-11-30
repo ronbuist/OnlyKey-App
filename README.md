@@ -1,8 +1,38 @@
-# OnlyKey App
+<img src="resources/keybar/keybar_128.png" width="96" alt="" align="left" />
 
-This is the official app for **OnlyKey**
+# KeyBar
 
-OnlyKey can be purchased here: [OnlyKey order](http://www.crp.to/p/)
+*for OnlyKey devices*
+
+<br clear="left" />
+
+> **This is an unofficial fork of the [OnlyKey App](https://github.com/trustcrypto/OnlyKey-App).**
+> It is not made, endorsed or supported by CryptoTrust, the makers of OnlyKey.
+> For the official app, installers and support, go to
+> [trustcrypto/OnlyKey-App](https://github.com/trustcrypto/OnlyKey-App).
+
+**KeyBar 1.0** is based on OnlyKey App 6.0 and makes it a macOS menu-bar app:
+
+- **Menu bar only:** no Dock icon and no window that is always open. The menu-bar icon
+  shows whether an OnlyKey is connected, locked (padlock) or unlocked, and its menu has
+  the key's status, unlocking, and shortcuts to Slots, Keys, Backup/Restore, Firmware,
+  Preferences, Advanced, Tools and Setup.
+- **Small unlock window:** plugging in a locked OnlyKey opens a compact window just for
+  the PIN, which closes by itself once the key is unlocked.
+- **Starts at login** with its own launch agent, and **installs next to the official
+  app** with its own name, icon, bundle ID and settings.
+- **About window** with the version, a notice that KeyBar is not endorsed by CryptoTrust,
+  the license and the third-party notices.
+- **Apple Silicon (arm64) build**, ad-hoc signed with the Hardened Runtime; no app
+  self-update (it would install the official app over KeyBar).
+
+Windows and Linux are left as in the official app, but are not built or tested with this
+fork. See [MACOS.md](MACOS.md) for the details, building, and troubleshooting.
+
+There are no ready-made downloads of this fork: you build it yourself on your Mac
+(`npm install`, then `npm run release`; see MACOS.md).
+
+The rest of this file is the official app's README.
 
 ## Getting Started
 

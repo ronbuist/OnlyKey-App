@@ -1,12 +1,42 @@
-# AGENTS.md — OnlyKey App
+# AGENTS.md — KeyBar (fork of the OnlyKey App)
 
 Agent instructions for this repository. Firmware in `../OnlyKey-Firmware` is **read-only — do not modify it**.
+
+## KeyBar
+
+This is **KeyBar**, an unofficial macOS menu-bar fork of the OnlyKey App
+(github.com/ronbuist/onlykey-app). Upstream is github.com/trustcrypto/OnlyKey-App:
+never push to it. `MACOS.md` describes every KeyBar feature, the build and the
+security choices; read it first.
+
+- **macOS only, Apple Silicon only.** Windows and Linux code stays as upstream
+  has it, but KeyBar is not built or tested there.
+- **NW.js 0.121.0, not upstream's 0.104.1 pin.** That pin is for a tray bug on
+  Windows only. The upstream notes below about 0.104.1 do not apply to KeyBar.
+- **Keep upstream files close to upstream** so new 6.0.x releases can be merged.
+  Put KeyBar logic in the `keybar*` files (`keybarAutostart.cjs`,
+  `keybarMenu.cjs`, `keybarUnlockWindow.cjs`, `keybarAboutWindow.cjs`,
+  `src/desktop/keybarTrayHost.ts`, `public/keybar/`, `scripts/keybarMac.mjs`,
+  `scripts/thirdPartyNotices.mjs`) and mark small changes in upstream files with
+  a `KeyBar` comment.
+- **On macOS:** never use `LSUIElement`; never touch the official app's launch
+  agent (`to.crp.onlykey`), Login Items or Dock tiles; no self-update; no
+  System Events / AppleScript at runtime.
+- **The unlock window never talks to the key.** Device I/O stays in the page,
+  through `OnlyKeyDevice` (see Constraints). Never log or store a PIN.
+- **Tests:** upstream tests that check behaviour KeyBar changes on macOS have a
+  `darwin` branch; keep upstream's assertions for other platforms. The Linux
+  CI and cloud sessions do not run the macOS paths of `desktopBg.cjs`; to check
+  them there, import `tests/desktop/desktopBg.unit.test.mjs` from a temporary
+  test file that first sets `process.platform` and `os.platform()` to `darwin`.
+- **Menu-bar icons** are 36×36 px PNGs marked **144 dpi**; without that mark
+  macOS draws them twice as large (a static test checks this).
 
 ## Overview
 
 Official desktop app for OnlyKey hardware: setup, slots, PGP/SSH keys, backup/restore, and preferences.
 
-- **Runtime:** NW.js **0.104.1** (pinned). Do not bump to 0.105+ — Windows tray menu clicks are broken there. See `docs/desktop-tray.md`.
+- **Runtime:** upstream pins NW.js **0.104.1** (0.105+ breaks Windows tray menu clicks; see `docs/desktop-tray.md`). KeyBar uses 0.121.0 (macOS only; see above).
 - **Frontend:** React 19 + TypeScript, Zustand, Tailwind 4
 - **Build:** Vite 7
 - **Device I/O:** Raw HID via `chrome.hid`, wrapped by `ChromeHidTransport`
