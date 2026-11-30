@@ -5,8 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   KEYBAR_ARCH,
   appleString,
+  attachedDevice,
   checkArchitecture,
   codesignArgs,
+  dmgCommands,
+  dmgTool,
   finderLayoutScript,
   hasHardenedRuntime,
 } from '../../scripts/keybarMac.mjs';
@@ -57,5 +60,47 @@ describe('KeyBar macOS build', () => {
     ]) {
       expect(plist).toContain(`<key>${key}</key>`);
     }
+  });
+
+  it('uses diskutil image from macOS 14 on, hdiutil before', () => {
+    expect(dmgTool('27.2.1')).toBe('diskutil');
+    expect(dmgTool('14.0')).toBe('diskutil');
+    expect(dmgTool('13.6.9')).toBe('hdiutil');
+    expect(dmgTool('')).toBe('hdiutil');
+  });
+
+  const p = {
+    volumeName: 'KeyBar',
+    stagingDir: '/w/dmg-root',
+    sizeMb: 300,
+    rwDmg: '/w/rw.dmg',
+    mountPoint: '/w/dmg-mount',
+    dmgPath: '/r/KeyBar_1.0.0_arm64.dmg',
+  };
+
+  it('diskutil: blank APFS image, attach at the mount point, eject, ULFO', () => {
+    const c = dmgCommands('diskutil', p);
+    expect(c.create).toEqual(['diskutil', ['image', 'create', 'blank', '--fs', 'APFS', '--volumeName', 'KeyBar', '--size', String(300 * 1024 * 1024), '/w/rw.dmg']]);
+    expect(c.copyIn).toBe(true);
+    expect(c.attach).toEqual(['diskutil', ['image', 'attach', '--mountPoint', '/w/dmg-mount', '/w/rw.dmg']]);
+    expect(c.detach('/dev/disk5', false)).toEqual([['diskutil', ['eject', '/dev/disk5']]]);
+    expect(c.detach('/dev/disk5', true)).toEqual([
+      ['diskutil', ['unmountDisk', 'force', '/dev/disk5']],
+      ['diskutil', ['eject', '/dev/disk5']],
+    ]);
+    expect(c.convert).toEqual(['diskutil', ['image', 'create', 'from', '--format', 'ULFO', '/w/rw.dmg', '/r/KeyBar_1.0.0_arm64.dmg']]);
+  });
+
+  it('hdiutil (macOS 13 and older): unchanged from before', () => {
+    const c = dmgCommands('hdiutil', p);
+    expect(c.create[1]).toEqual(expect.arrayContaining(['-srcfolder', '/w/dmg-root', '-fs', 'HFS+', '-format', 'UDRW', '-size', '300m']));
+    expect(c.copyIn).toBe(false);
+    expect(c.detach('/w/dmg-mount', true)).toEqual([['hdiutil', ['detach', '-force', '/w/dmg-mount']]]);
+    expect(c.convert[1]).toEqual(expect.arrayContaining(['convert', '-format', 'UDZO']));
+  });
+
+  it('reads the device from attach output', () => {
+    expect(attachedDevice('/dev/disk7\tGUID_partition_scheme\t\n/dev/disk8s1\t41504653-0000\t/w/dmg-mount')).toBe('/dev/disk7');
+    expect(attachedDevice('')).toBeNull();
   });
 });

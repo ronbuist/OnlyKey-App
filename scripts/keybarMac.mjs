@@ -127,10 +127,56 @@ export function finderLayoutScript(mountPoint, appName, layout = DMG_LAYOUT) {
 
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-function detach(mountPoint) {
+/**
+ * macOS 27 deprecates hdiutil in favour of `diskutil image`. `diskutil image`
+ * can attach images since macOS 13 and create them since macOS 14, so it is
+ * used from macOS 14 on; older versions keep hdiutil.
+ */
+export function dmgTool(productVersion) {
+  const major = parseInt(String(productVersion || '').split('.')[0], 10);
+  return Number.isFinite(major) && major >= 14 ? 'diskutil' : 'hdiutil';
+}
+
+/**
+ * The four steps of a DMG build, as argument lists (pure, unit-tested):
+ * create a writable image, attach it at `mountPoint`, detach it, and convert
+ * it into the compressed read-only DMG.
+ *
+ * diskutil: a blank APFS image that the files are copied into (`create from
+ * <folder>` leaves no room for Finder's .DS_Store), compressed as ULFO (LZFSE,
+ * diskutil's default). hdiutil: an HFS+ image made from the folder, UDZO.
+ */
+export function dmgCommands(tool, { volumeName, stagingDir, sizeMb, rwDmg, mountPoint, dmgPath }) {
+  if (tool === 'diskutil') {
+    return {
+      create: ['diskutil', ['image', 'create', 'blank', '--fs', 'APFS', '--volumeName', volumeName, '--size', String(sizeMb * 1024 * 1024), rwDmg]],
+      copyIn: true,
+      attach: ['diskutil', ['image', 'attach', '--mountPoint', mountPoint, rwDmg]],
+      // `diskutil eject` has no force option: unmount by force first, then eject.
+      detach: (target, force) =>
+        force ? [['diskutil', ['unmountDisk', 'force', target]], ['diskutil', ['eject', target]]] : [['diskutil', ['eject', target]]],
+      convert: ['diskutil', ['image', 'create', 'from', '--format', 'ULFO', rwDmg, dmgPath]],
+    };
+  }
+  return {
+    create: ['hdiutil', ['create', '-volname', volumeName, '-srcfolder', stagingDir, '-fs', 'HFS+', '-format', 'UDRW', '-size', `${sizeMb}m`, '-ov', rwDmg]],
+    copyIn: false,
+    attach: ['hdiutil', ['attach', rwDmg, '-readwrite', '-noverify', '-noautoopen', '-mountpoint', mountPoint]],
+    detach: (target, force) => [['hdiutil', force ? ['detach', '-force', target] : ['detach', target]]],
+    convert: ['hdiutil', ['convert', rwDmg, '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-o', dmgPath]],
+  };
+}
+
+/** The image's /dev node from attach output (e.g. "/dev/disk5\t…"), or null. */
+export function attachedDevice(output) {
+  const match = /\/dev\/disk\d+/.exec(String(output || ''));
+  return match ? match[0] : null;
+}
+
+function detach(commands, target) {
   for (let attempt = 1; attempt <= 5; attempt++) {
     try {
-      run('hdiutil', attempt < 5 ? ['detach', mountPoint] : ['detach', '-force', mountPoint]);
+      for (const command of commands.detach(target, attempt === 5)) run(...command);
       return;
     } catch {
       sleepSync(1000); // Finder may still be busy with the volume
@@ -139,8 +185,9 @@ function detach(mountPoint) {
 }
 
 /**
- * Builds the DMG with macOS's own hdiutil: a writable image that Finder lays
- * out once (stored in the image's .DS_Store), then compressed read-only.
+ * Builds the DMG: a writable image that Finder lays out once (stored in the
+ * image's .DS_Store), then compressed read-only. Uses `diskutil image` on
+ * macOS 14 and later, hdiutil before that.
  */
 export function buildKeybarDmg({ appDir, volumeName, dmgPath, licensePath, workDir }) {
   const appName = path.basename(appDir);
@@ -152,17 +199,27 @@ export function buildKeybarDmg({ appDir, volumeName, dmgPath, licensePath, workD
   // The license must accompany binary distributions (LICENSE.txt, clause 2).
   fs.copyFileSync(licensePath, path.join(staging, 'LICENSE.txt'));
 
-  console.log('Building DMG with hdiutil…');
-  const sizeMb = parseInt(run('du', ['-sm', staging]).split(/\s+/)[0], 10) + 20;
+  const tool = dmgTool(run('sw_vers', ['-productVersion']));
   const rwDmg = path.join(workDir, 'rw.dmg');
-  fs.rmSync(rwDmg, { force: true });
-  run('hdiutil', ['create', '-volname', volumeName, '-srcfolder', staging, '-fs', 'HFS+', '-format', 'UDRW', '-size', `${sizeMb}m`, '-ov', rwDmg]);
-
   const mountPoint = path.join(workDir, 'dmg-mount');
+  // Room for the files plus APFS / HFS+ overhead and Finder's .DS_Store.
+  const sizeMb = parseInt(run('du', ['-sm', staging]).split(/\s+/)[0], 10) + 50;
+  const commands = dmgCommands(tool, { volumeName, stagingDir: staging, sizeMb, rwDmg, mountPoint, dmgPath });
+
+  console.log(`Building DMG with ${tool === 'diskutil' ? 'diskutil image' : 'hdiutil'}…`);
+  fs.rmSync(rwDmg, { force: true });
+  run(...commands.create);
+
+  // diskutil creates the mount point itself (and removes it on eject); hdiutil wants it to exist.
   fs.rmSync(mountPoint, { recursive: true, force: true });
-  fs.mkdirSync(mountPoint, { recursive: true });
-  run('hdiutil', ['attach', rwDmg, '-readwrite', '-noverify', '-noautoopen', '-mountpoint', mountPoint]);
+  if (tool === 'hdiutil') fs.mkdirSync(mountPoint, { recursive: true });
+  const device = attachedDevice(run(...commands.attach));
   try {
+    if (commands.copyIn) {
+      for (const name of fs.readdirSync(staging)) {
+        run('ditto', [path.join(staging, name), path.join(mountPoint, name)]);
+      }
+    }
     try {
       run('osascript', ['-e', finderLayoutScript(mountPoint, appName)]);
       console.log('DMG window arranged.');
@@ -175,11 +232,11 @@ export function buildKeybarDmg({ appDir, volumeName, dmgPath, licensePath, workD
     }
     run('sync', []);
   } finally {
-    detach(mountPoint);
+    detach(commands, device || mountPoint);
   }
 
   fs.rmSync(dmgPath, { force: true });
-  run('hdiutil', ['convert', rwDmg, '-format', 'UDZO', '-imagekey', 'zlib-level=9', '-o', dmgPath]);
+  run(...commands.convert);
   fs.rmSync(rwDmg, { force: true });
   console.log(`DMG ready: ${dmgPath}`);
   return dmgPath;

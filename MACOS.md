@@ -79,7 +79,7 @@ window never talks to the key: a PIN goes to the page, which sends it through
 ## Building on your Mac
 
 Requirements: an Apple Silicon Mac with macOS 11 or later, the Xcode command
-line tools (`xcode-select --install`, for `codesign`, `lipo` and `hdiutil`),
+line tools (`xcode-select --install`, for `codesign` and `lipo`),
 and Node.js 20.19 or later (Vite 7). Built and tested with Node.js 22 LTS.
 
 ```sh
@@ -104,7 +104,9 @@ which only the built app offers.
   (if you decline, the DMG gets Finder's default layout).
 
 It downloads the official NW.js arm64 build from `dl.nwjs.io` (cached in
-`tmp/nwjs-official/`) and checks that the executable really is arm64.
+`tmp/nwjs-official/`) and checks that the executable really is arm64. The DMG
+is built with `diskutil image` on macOS 14 and later (macOS 27 deprecates
+`hdiutil`), and with `hdiutil` on older versions.
 
 The *Build Release* workflow on GitHub (Actions → Build Release → Run
 workflow) builds the same DMG on a GitHub Apple Silicon runner, with Finder's
