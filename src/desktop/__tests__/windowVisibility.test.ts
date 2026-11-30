@@ -80,9 +80,18 @@ describe('windowVisibility', () => {
     expect(win._onlykeySuppressShow).toBe(false);
     expect(setSuppressShow).toHaveBeenCalledWith(false);
     expect(win.restore).toHaveBeenCalled();
-    expect(win.setShowInTaskbar).toHaveBeenCalledWith(true);
+    // KeyBar: on macOS the Dock icon stays off.
+    if (process.platform === 'darwin') expect(win.setShowInTaskbar).not.toHaveBeenCalled();
+    else expect(win.setShowInTaskbar).toHaveBeenCalledWith(true);
     expect(win.show).toHaveBeenCalledWith(true);
     expect(win.focus).toHaveBeenCalled();
+  });
+
+  it('KeyBar: menu-bar mode is macOS only', async () => {
+    const { keybarMenuBarOnly } = await import('../windowVisibility');
+    expect(keybarMenuBarOnly('darwin')).toBe(true);
+    expect(keybarMenuBarOnly('linux')).toBe(false);
+    expect(keybarMenuBarOnly('win32')).toBe(false);
   });
 
   it('centers on the primary screen', () => {

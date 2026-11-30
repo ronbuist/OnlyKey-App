@@ -65,13 +65,21 @@ export function forceShowMainWindow(win: NwWindow): void {
   } catch {
     /* ignore */
   }
-  try {
-    win.setShowInTaskbar?.(true);
-  } catch {
-    /* ignore */
+  // KeyBar (macOS menu-bar app): bring the window forward without the Dock icon.
+  if (!keybarMenuBarOnly()) {
+    try {
+      win.setShowInTaskbar?.(true);
+    } catch {
+      /* ignore */
+    }
   }
   win.show(true);
   win.focus();
+}
+
+/** KeyBar runs as a menu-bar app on macOS: no Dock icon (see desktopBg.cjs). */
+export function keybarMenuBarOnly(platform: string = process.platform): boolean {
+  return platform === 'darwin';
 }
 
 export function centerWindowOnScreen(win: NwWindow): void {
