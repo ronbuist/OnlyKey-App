@@ -417,14 +417,14 @@ function stageApplication(manifest) {
   fs.mkdirSync(appDir, { recursive: true });
   fs.mkdirSync(releasesDir, { recursive: true });
 
-  // On macOS the official runtime is merged separately into a universal .app.
+  // On macOS the official runtime is added separately when the .app is assembled.
   // Copying the host nwjs.app into the payload tree is what bloated the DMG.
   if (process.platform !== 'darwin') {
     console.log('Staging NW.js runtime + app…');
     copyDir(resolveNwjsDir(), appDir);
     stripLocales(appDir);
   } else {
-    console.log('Staging app payload (NW.js runtime merged as a universal .app)…');
+    console.log('Staging app payload (the NW.js runtime is added when the .app is assembled)…');
   }
   copyAppPayloadFromRepo(appDir, manifest);
 
