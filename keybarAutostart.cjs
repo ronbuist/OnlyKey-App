@@ -18,6 +18,13 @@
  * did, and it works. KeyBar has no Dock icon, so the Dock-tile problem that
  * made the official app switch to `open` does not apply.
  *
+ * launchd refuses an agent whose plist has the com.apple.quarantine attribute
+ * ("Refusing to execute/trust quarantined program/file", error 5 from
+ * launchctl). An app with LSFileQuarantineEnabled in its Info.plist gets that
+ * attribute on every file it writes, so KeyBar's Info.plist no longer sets it,
+ * the agent is written as a new file, and any quarantine attribute is removed;
+ * repair() fixes an agent that already has it.
+ *
  * Autostart is on after the first launch (0.2.0 behaviour), until the user
  * turns it off. "First launch" is remembered with a marker file in KeyBar's
  * settings folder (nw.App.dataPath): the desktop shell runs in NW.js's Node
@@ -28,6 +35,7 @@
  */
 'use strict';
 
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -36,6 +44,7 @@ const KEYBAR_LABEL = 'KeyBar';
 const OLD_AGENT_FILES = ['OnlyKey Menu Bar.plist'];
 const AUTOSTART_ARGS = ['--hidden', '--onlykey-autostart'];
 const CHOICE_MARKER = 'keybar-autostart-chosen';
+const QUARANTINE = 'com.apple.quarantine';
 
 /** The outer .app bundle in a path like /Applications/KeyBar.app/Contents/Frameworks/…. */
 function bundleRoot(execPath) {
@@ -93,7 +102,8 @@ function agentIsCurrent(text, executable) {
 }
 
 /**
- * @param {{ execPath?: string, homedir?: string, dataDir?: string, fs?: typeof fs, allowWrites?: boolean }} options
+ * @param {{ execPath?: string, homedir?: string, dataDir?: string, fs?: typeof fs, allowWrites?: boolean,
+ *           xattr?: (args: string[]) => void }} options  xattr: runs /usr/bin/xattr (throws on failure)
  */
 function createKeybarAutostart(options = {}) {
   const execPath = options.execPath || process.execPath;
@@ -106,6 +116,29 @@ function createKeybarAutostart(options = {}) {
   const agentsDir = path.join(home, 'Library', 'LaunchAgents');
   const agentPath = path.join(agentsDir, `${KEYBAR_LABEL}.plist`);
   const markerPath = options.dataDir ? path.join(options.dataDir, CHOICE_MARKER) : null;
+  const xattr =
+    options.xattr ||
+    (process.platform === 'darwin' ? (args) => execFileSync('/usr/bin/xattr', args, { stdio: 'ignore' }) : null);
+
+  /** The file carries com.apple.quarantine, which makes launchd refuse it. */
+  function isQuarantined(file) {
+    if (!xattr) return false;
+    try {
+      xattr(['-p', QUARANTINE, file]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function clearQuarantine(file) {
+    if (!xattr || !isQuarantined(file)) return;
+    try {
+      xattr(['-d', QUARANTINE, file]);
+    } catch (error) {
+      console.warn('KeyBar: could not remove the quarantine attribute from', file, error);
+    }
+  }
 
   /** Remembers that autostart has been set once (by default or by the user). */
   function markChosen() {
@@ -161,9 +194,16 @@ function createKeybarAutostart(options = {}) {
     return removed;
   }
 
+  /** A new file (an overwritten one keeps its attributes), without quarantine. */
   function writeAgent() {
     fileSystem.mkdirSync(agentsDir, { recursive: true });
+    try {
+      if (fileSystem.existsSync(agentPath)) fileSystem.unlinkSync(agentPath);
+    } catch {
+      // writeFileSync below reports a real problem
+    }
     fileSystem.writeFileSync(agentPath, agentPlist(executable), { encoding: 'utf8', mode: 0o644 });
+    clearQuarantine(agentPath);
   }
 
   function isEnabled() {
@@ -180,7 +220,7 @@ function createKeybarAutostart(options = {}) {
       const removed = removeOldAgents();
       const text = readAgent();
       if (text === null) return { changed: removed.length > 0, enabled: false, removed };
-      if (!allowWrites || !packaged || agentIsCurrent(text, executable)) {
+      if (!allowWrites || !packaged || (agentIsCurrent(text, executable) && !isQuarantined(agentPath))) {
         return { changed: removed.length > 0, enabled: true, removed };
       }
       writeAgent();
@@ -221,6 +261,7 @@ module.exports = {
   KEYBAR_LABEL,
   AUTOSTART_ARGS,
   CHOICE_MARKER,
+  QUARANTINE,
   bundleRoot,
   isPackagedBundle,
   executableFor,

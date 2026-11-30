@@ -28,6 +28,13 @@ describe('desktop bootstrap static checks', () => {
     expect(inject).toContain("require('./desktopBg.cjs')");
   });
 
+  it('KeyBar: Info.plist does not quarantine the files the app writes', () => {
+    // With LSFileQuarantineEnabled the launch agent KeyBar writes gets
+    // com.apple.quarantine, and launchd refuses to load it (error 5).
+    const plist = fs.readFileSync(path.join(rootDir, 'resources', 'osx', 'Info.plist'), 'utf8');
+    expect(plist).not.toContain('LSFileQuarantineEnabled');
+  });
+
   it('KeyBar: menu-bar mode hides the Dock icon at runtime, not with LSUIElement', () => {
     const plist = fs.readFileSync(path.join(rootDir, 'resources', 'osx', 'Info.plist'), 'utf8');
     const shell = fs.readFileSync(path.join(rootDir, 'desktopBg.cjs'), 'utf8');

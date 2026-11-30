@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -186,6 +186,47 @@ describe('createKeybarAutostart', () => {
   it('first run: never true without a settings folder', () => {
     const { autostart } = make({});
     expect(autostart.isFirstRun()).toBe(false);
+  });
+
+  /** Fake /usr/bin/xattr: -p throws when the attribute is missing, -d removes it. */
+  function fakeXattr(quarantined) {
+    return vi.fn(([flag, name, file]) => {
+      expect(name).toBe(ka.QUARANTINE);
+      if (!quarantined.has(file)) throw new Error('No such xattr');
+      if (flag === '-d') quarantined.delete(file);
+    });
+  }
+
+  it('repair removes quarantine from a current agent (launchd refuses quarantined plists)', async () => {
+    const current = ka.agentPlist('/Applications/KeyBar.app/Contents/MacOS/KeyBar');
+    const quarantined = new Set([KEYBAR_AGENT]);
+    const { fs, autostart } = make({ [KEYBAR_AGENT]: current }, { xattr: fakeXattr(quarantined) });
+    expect(await autostart.repair()).toMatchObject({ changed: true, enabled: true });
+    expect(quarantined.has(KEYBAR_AGENT)).toBe(false);
+    expect(fs.store.get(KEYBAR_AGENT)).toBe(current);
+  });
+
+  it('enable writes an agent without quarantine', async () => {
+    const quarantined = new Set();
+    const xattr = vi.fn(([flag, , file]) => {
+      // Simulate LSFileQuarantineEnabled: whatever was just written is quarantined once.
+      if (flag === '-p' && !quarantined.has(`seen:${file}`)) {
+        quarantined.add(`seen:${file}`);
+        return;
+      }
+      if (flag === '-p') throw new Error('No such xattr');
+    });
+    const { autostart } = make({}, { xattr });
+    await autostart.enable();
+    expect(xattr).toHaveBeenCalledWith(['-d', ka.QUARANTINE, KEYBAR_AGENT]);
+  });
+
+  it('repair leaves an unquarantined current agent alone', async () => {
+    const current = ka.agentPlist('/Applications/KeyBar.app/Contents/MacOS/KeyBar');
+    const xattr = fakeXattr(new Set());
+    const { autostart } = make({ [KEYBAR_AGENT]: current }, { xattr });
+    expect(await autostart.repair()).toMatchObject({ changed: false, enabled: true });
+    expect(xattr.mock.calls.some(([flag]) => flag === '-d')).toBe(false);
   });
 
   it('is marked as the KeyBar implementation for desktopBg.cjs', () => {
