@@ -167,6 +167,20 @@ export function dmgCommands(tool, { volumeName, stagingDir, sizeMb, rwDmg, mount
   };
 }
 
+/**
+ * Copies the staged DMG contents into the mounted volume. Symbolic links (the
+ * Applications shortcut) are recreated as links: ditto would follow a link
+ * given as its source and copy the whole /Applications folder.
+ */
+export function copyIntoVolume(staging, volume, copy = (src, dest) => run('ditto', [src, dest])) {
+  for (const name of fs.readdirSync(staging)) {
+    const src = path.join(staging, name);
+    const dest = path.join(volume, name);
+    if (fs.lstatSync(src).isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(src), dest);
+    else copy(src, dest);
+  }
+}
+
 /** The image's /dev node from attach output (e.g. "/dev/disk5\t…"), or null. */
 export function attachedDevice(output) {
   const match = /\/dev\/disk\d+/.exec(String(output || ''));
@@ -215,11 +229,7 @@ export function buildKeybarDmg({ appDir, volumeName, dmgPath, licensePath, workD
   if (tool === 'hdiutil') fs.mkdirSync(mountPoint, { recursive: true });
   const device = attachedDevice(run(...commands.attach));
   try {
-    if (commands.copyIn) {
-      for (const name of fs.readdirSync(staging)) {
-        run('ditto', [path.join(staging, name), path.join(mountPoint, name)]);
-      }
-    }
+    if (commands.copyIn) copyIntoVolume(staging, mountPoint);
     try {
       run('osascript', ['-e', finderLayoutScript(mountPoint, appName)]);
       console.log('DMG window arranged.');

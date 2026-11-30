@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import {
   KEYBAR_ARCH,
   appleString,
   attachedDevice,
+  copyIntoVolume,
   checkArchitecture,
   codesignArgs,
   dmgCommands,
@@ -102,5 +104,29 @@ describe('KeyBar macOS build', () => {
   it('reads the device from attach output', () => {
     expect(attachedDevice('/dev/disk7\tGUID_partition_scheme\t\n/dev/disk8s1\t41504653-0000\t/w/dmg-mount')).toBe('/dev/disk7');
     expect(attachedDevice('')).toBeNull();
+  });
+
+  it('recreates the Applications shortcut as a link instead of copying what it points to', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-dmg-'));
+    try {
+      const staging = path.join(tmp, 'staging');
+      const volume = path.join(tmp, 'volume');
+      const fakeApplications = path.join(tmp, 'Applications');
+      fs.mkdirSync(path.join(staging, 'KeyBar.app'), { recursive: true });
+      fs.mkdirSync(volume);
+      fs.mkdirSync(path.join(fakeApplications, 'Numbers.app'), { recursive: true });
+      fs.writeFileSync(path.join(staging, 'LICENSE.txt'), 'license');
+      fs.symlinkSync(fakeApplications, path.join(staging, 'Applications'));
+
+      const copy = vi.fn();
+      copyIntoVolume(staging, volume, copy);
+
+      expect(copy.mock.calls.map(([src]) => path.basename(src)).sort()).toEqual(['KeyBar.app', 'LICENSE.txt']);
+      const link = path.join(volume, 'Applications');
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(fs.readlinkSync(link)).toBe(fakeApplications);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
