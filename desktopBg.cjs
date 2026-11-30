@@ -721,9 +721,16 @@ function forEachMainWindow(callback) {
   });
 }
 
-// KeyBar: white template icons, greyed out while no OnlyKey is connected.
+// KeyBar: template icons. Greyed out while no OnlyKey is connected, with a
+// padlock while it is locked, the plain key once it is unlocked.
 const KEYBAR_TRAY_ICON = 'keybar-tray.png';
 const KEYBAR_TRAY_ICON_DISCONNECTED = 'keybar-tray-disconnected.png';
+const KEYBAR_TRAY_ICON_LOCKED = 'keybar-tray-locked.png';
+const KEYBAR_TRAY_ICONS = {
+  disconnected: KEYBAR_TRAY_ICON_DISCONNECTED,
+  locked: KEYBAR_TRAY_ICON_LOCKED,
+  connected: KEYBAR_TRAY_ICON,
+};
 
 function resolveTrayIconPath(fileName = KEYBAR_TRAY_ICON_DISCONNECTED) {
   const roots = [resolveAppRoot(), __dirname];
@@ -1400,7 +1407,7 @@ function refreshKeybarTray() {
   state.keybarDeviceState = deviceState;
   const kind = keybarMenu.iconKind(deviceState);
   try {
-    state.tray.icon = resolveTrayIconPath(kind === 'disconnected' ? KEYBAR_TRAY_ICON_DISCONNECTED : KEYBAR_TRAY_ICON);
+    state.tray.icon = resolveTrayIconPath(KEYBAR_TRAY_ICONS[kind] || KEYBAR_TRAY_ICON);
     state.tray.tooltip = keybarMenu.describeState(deviceState);
   } catch (error) {
     trayLog('keybar icon update failed', { error: String(error) });

@@ -68,7 +68,7 @@ describe('desktop bootstrap static checks', () => {
   });
 
   it('tray icon assets exist', () => {
-    for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png']) {
+    for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png']) {
       expect(fs.existsSync(path.join(rootDir, 'resources', 'keybar', icon))).toBe(true);
     }
   });

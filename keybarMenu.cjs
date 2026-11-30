@@ -104,8 +104,8 @@ function tabEnabled(tab, raw) {
 }
 
 /**
- * Which menu-bar icon to show. Greyed out while no key is connected (0.2.0).
- * 'locked' is kept apart so a separate locked icon can be added later.
+ * Which menu-bar icon to show: greyed out while no key is connected (0.2.0),
+ * with a padlock while a set-up key is locked, the plain key once unlocked.
  */
 function iconKind(raw) {
   const s = normalizeState(raw);

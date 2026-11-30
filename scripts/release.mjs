@@ -368,7 +368,7 @@ export function copyAllowlistedAppPayload(srcDir, destDir) {
   }
 }
 
-const KEYBAR_TRAY_ICONS = ['keybar-tray.png', 'keybar-tray-disconnected.png'];
+const KEYBAR_TRAY_ICONS = ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png'];
 
 function copyAppPayloadFromRepo(destDir, manifest) {
   fs.mkdirSync(destDir, { recursive: true });
