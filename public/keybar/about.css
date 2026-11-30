@@ -1,0 +1,80 @@
+/* About KeyBar. Follows the macOS light/dark setting. */
+:root {
+  --bg: #f4f4f5;
+  --fg: #1f2328;
+  --muted: #5f6672;
+  --panel: #ffffff;
+  --border: #c9cdd3;
+  --accent: #2f6fde;
+  --accent-fg: #ffffff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #232428;
+    --fg: #eceef1;
+    --muted: #a3aab4;
+    --panel: #2c2e33;
+    --border: #4a4e55;
+    --accent: #4c86f0;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 22px 26px 18px;
+  gap: 12px;
+}
+header { display: flex; align-items: center; gap: 14px; }
+header img { width: 72px; height: 72px; flex: none; }
+h1 { margin: 0; font-size: 24px; font-weight: 600; }
+.version { color: var(--muted); margin-top: 2px; }
+p { margin: 0; line-height: 1.45; }
+.spaced { margin-top: 12px; }
+.spaced-sm { margin-top: 8px; }
+.notice {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.small { color: var(--muted); font-size: 12px; }
+a { color: var(--accent); text-decoration: none; cursor: pointer; }
+pre {
+  flex: 1;
+  margin: 0;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-family: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+}
+pre.mono { font: 10.5px/1.45 ui-monospace, Menlo, monospace; }
+footer { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
+button {
+  font: inherit;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--fg);
+  cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.hide { display: none !important; }

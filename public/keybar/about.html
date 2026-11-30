@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Only files from KeyBar itself: no inline scripts and nothing from the internet. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>About KeyBar</title>
+    <link rel="stylesheet" href="about.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="keybar-icon.png" alt="" />
+        <div>
+          <h1>KeyBar</h1>
+          <div class="version">for OnlyKey devices</div>
+          <div class="version" id="version"></div>
+        </div>
+      </header>
+
+      <section id="info">
+        <p class="notice">
+          KeyBar is an <b>unofficial</b> fork of the OnlyKey App by CryptoTrust. It is not made,
+          endorsed or supported by CryptoTrust or the OnlyKey Project. OnlyKey is a trademark
+          of its owner.
+        </p>
+        <p class="spaced">
+          This product includes software developed by the OnlyKey Project
+          (<a data-href="http://www.crp.to/ok">http://www.crp.to/ok</a>).
+        </p>
+        <p class="small spaced">
+          KeyBar's changes were written by Claude, an AI model made by Anthropic, at the
+          request and under the direction of Ron Buist.
+        </p>
+        <p class="small spaced-sm">
+          Source code: <a data-href="https://github.com/ronbuist/onlykey-app">github.com/ronbuist/onlykey-app</a><br />
+          Official OnlyKey App: <a data-href="https://github.com/trustcrypto/OnlyKey-App">github.com/trustcrypto/OnlyKey-App</a>
+        </p>
+      </section>
+
+      <pre id="license" class="hide">Loading license…</pre>
+      <pre id="notices" class="hide mono">Loading third-party notices…</pre>
+
+      <footer>
+        <button type="button" id="licenseBtn">License</button>
+        <button type="button" id="noticesBtn">Third-Party Notices</button>
+        <button type="button" class="primary" id="closeBtn">Close</button>
+      </footer>
+    </main>
+    <script src="about.js"></script>
+  </body>
+</html>

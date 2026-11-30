@@ -189,6 +189,7 @@ export const DESKTOP_SHELL_FILES = [
   'keybarAutostart.cjs',
   'keybarMenu.cjs',
   'keybarUnlockWindow.cjs',
+  'keybarAboutWindow.cjs',
 ];
 
 /**

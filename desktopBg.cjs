@@ -15,6 +15,7 @@ const { createLoginAutostart, loginItemLeftover } = require('./loginAutostart.cj
 const { createKeybarAutostart } = require('./keybarAutostart.cjs');
 const keybarMenu = require('./keybarMenu.cjs');
 const { createUnlockWindowController } = require('./keybarUnlockWindow.cjs');
+const { createAboutWindowController } = require('./keybarAboutWindow.cjs');
 
 const SUPPRESS_SHOW_KEY = 'onlykeySuppressShow';
 const LOGIN_ITEM_EXPLAINED_KEY = 'onlykey.loginItemAccessExplained';
@@ -217,6 +218,7 @@ const state = {
   keybarSignature: '',
   keybarDeviceState: null,
   keybarUnlock: null,
+  keybarAbout: null,
   autoLaunch: null,
   userRevealedWindow: false,
   macLoginItemsDeferred: false,
@@ -1314,7 +1316,7 @@ function buildKeybarTrayMenu(autoLaunchMenuItem, autoUpdateFWMenuItem, autoLaunc
       },
       about: () => {
         trayLog('menu click About');
-        executeShowMainWindow();
+        keybarAboutWindow().open();
       },
       quit: () => {
         trayLog('menu click Quit');
@@ -1357,17 +1359,28 @@ function isMainWindowShown() {
   return !!state.userRevealedWindow && !readSuppressShow() && !localSuppressShow();
 }
 
-/** keybar/unlock.html next to the page (dist/ in a build, the Vite server in dev). */
-function keybarUnlockUrl() {
+/** A file in keybar/ next to the page (dist/ in a build, the Vite server in dev). */
+function keybarPageUrl(file) {
   for (const page of appPageWindow()) {
     try {
       const href = page && page.location && page.location.href;
-      if (href && !/^(about|devtools|chrome-devtools):/.test(href)) return new URL('keybar/unlock.html', href).href;
+      if (href && !/^(about|devtools|chrome-devtools):/.test(href)) return new URL(`keybar/${file}`, href).href;
     } catch {
       // try the next one
     }
   }
   return null;
+}
+
+function keybarAboutWindow() {
+  if (!state.keybarAbout) {
+    state.keybarAbout = createAboutWindowController({
+      nwApi: nw,
+      aboutUrl: () => keybarPageUrl('about.html'),
+      log: trayLog,
+    });
+  }
+  return state.keybarAbout;
 }
 
 /** Hands a DUO PIN to the page, which sends it to the key. The PIN is not logged. */
@@ -1382,7 +1395,7 @@ function keybarUnlockWindow() {
   if (!state.keybarUnlock) {
     state.keybarUnlock = createUnlockWindowController({
       nwApi: nw,
-      unlockUrl: keybarUnlockUrl,
+      unlockUrl: () => keybarPageUrl('unlock.html'),
       isMainVisible: isMainWindowShown,
       showMainWindow: executeShowMainWindow,
       submitPin: submitKeybarPin,
@@ -1701,6 +1714,7 @@ function stop() {
     state.keybarPoll = null;
   }
   if (state.keybarUnlock) state.keybarUnlock.close();
+  if (state.keybarAbout) state.keybarAbout.close();
   if (state.commandPoll) {
     clearInterval(state.commandPoll);
     state.commandPoll = null;
