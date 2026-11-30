@@ -478,12 +478,12 @@ async function reportLeftoverLoginItems(outcome) {
   }
 }
 
-/** No autostart choice has been stored yet: KeyBar has never run on this Mac (or its data was reset). */
-function isFirstAutostartRun() {
+/** KeyBar's settings folder (~/Library/Application Support/KeyBar/Default in a build). */
+function nwDataPath() {
   try {
-    return localStorage.getItem('autoLaunch') === null;
+    return (typeof nw !== 'undefined' && nw.App && nw.App.dataPath) || null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -1487,6 +1487,7 @@ async function initTray() {
     const createAutostart = osx ? createKeybarAutostart : createLoginAutostart;
     autoLaunch = createAutostart({
       execPath: appPath,
+      dataDir: nwDataPath(),
       allowWrites: !isDesktopTestMode(),
     });
   } catch (error) {
@@ -1516,7 +1517,7 @@ async function initTray() {
       await autoLaunch.repair(osx ? { skipLoginItems: true } : undefined);
       if (!trayInitActive()) return;
       // KeyBar 0.2.0 behaviour: autostart is on after the first launch, until the user turns it off.
-      if (autoLaunch.keybar && autoLaunch.packaged && isFirstAutostartRun()) {
+      if (autoLaunch.keybar && autoLaunch.packaged && autoLaunch.isFirstRun()) {
         await autoLaunch.enable();
         if (!trayInitActive()) return;
       }

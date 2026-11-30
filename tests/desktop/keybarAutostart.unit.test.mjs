@@ -162,6 +162,32 @@ describe('createKeybarAutostart', () => {
     ).toBe(false);
   });
 
+  it('first run: no marker and no agent; enabling or disabling ends it', async () => {
+    const DATA = '/Users/ron/Library/Application Support/KeyBar/Default';
+    const marker = `${DATA}/${ka.CHOICE_MARKER}`;
+    const { fs, autostart } = make({}, { dataDir: DATA });
+    expect(autostart.isFirstRun()).toBe(true);
+    await autostart.enable();
+    expect(fs.store.has(marker)).toBe(true);
+    expect(autostart.isFirstRun()).toBe(false);
+
+    const second = make({}, { dataDir: DATA });
+    await second.autostart.disable();
+    expect(second.autostart.isFirstRun()).toBe(false);
+  });
+
+  it('first run: an existing (0.2.0) agent means the choice was already made', () => {
+    const DATA = '/data';
+    const { fs, autostart } = make({ [KEYBAR_AGENT]: AGENT_0_2_0 }, { dataDir: DATA });
+    expect(autostart.isFirstRun()).toBe(false);
+    expect(fs.store.has(`${DATA}/${ka.CHOICE_MARKER}`)).toBe(true);
+  });
+
+  it('first run: never true without a settings folder', () => {
+    const { autostart } = make({});
+    expect(autostart.isFirstRun()).toBe(false);
+  });
+
   it('is marked as the KeyBar implementation for desktopBg.cjs', () => {
     const { autostart } = make({});
     expect(autostart.keybar).toBe(true);

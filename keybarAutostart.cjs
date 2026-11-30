@@ -18,8 +18,13 @@
  * did, and it works. KeyBar has no Dock icon, so the Dock-tile problem that
  * made the official app switch to `open` does not apply.
  *
+ * Autostart is on after the first launch (0.2.0 behaviour), until the user
+ * turns it off. "First launch" is remembered with a marker file in KeyBar's
+ * settings folder (nw.App.dataPath): the desktop shell runs in NW.js's Node
+ * context, which has no access to the page's localStorage.
+ *
  * Exposes the subset of the loginAutostart.cjs interface that desktopBg.cjs
- * uses: repair, enable, disable, isEnabled, name.
+ * uses: repair, enable, disable, isEnabled, name; plus isFirstRun.
  */
 'use strict';
 
@@ -30,6 +35,7 @@ const path = require('path');
 const KEYBAR_LABEL = 'KeyBar';
 const OLD_AGENT_FILES = ['OnlyKey Menu Bar.plist'];
 const AUTOSTART_ARGS = ['--hidden', '--onlykey-autostart'];
+const CHOICE_MARKER = 'keybar-autostart-chosen';
 
 /** The outer .app bundle in a path like /Applications/KeyBar.app/Contents/Frameworks/…. */
 function bundleRoot(execPath) {
@@ -87,7 +93,7 @@ function agentIsCurrent(text, executable) {
 }
 
 /**
- * @param {{ execPath?: string, homedir?: string, fs?: typeof fs, allowWrites?: boolean }} options
+ * @param {{ execPath?: string, homedir?: string, dataDir?: string, fs?: typeof fs, allowWrites?: boolean }} options
  */
 function createKeybarAutostart(options = {}) {
   const execPath = options.execPath || process.execPath;
@@ -99,6 +105,36 @@ function createKeybarAutostart(options = {}) {
   const executable = bundlePath ? executableFor(bundlePath) : null;
   const agentsDir = path.join(home, 'Library', 'LaunchAgents');
   const agentPath = path.join(agentsDir, `${KEYBAR_LABEL}.plist`);
+  const markerPath = options.dataDir ? path.join(options.dataDir, CHOICE_MARKER) : null;
+
+  /** Remembers that autostart has been set once (by default or by the user). */
+  function markChosen() {
+    if (!allowWrites || !markerPath) return;
+    try {
+      fileSystem.mkdirSync(path.dirname(markerPath), { recursive: true });
+      fileSystem.writeFileSync(markerPath, 'KeyBar turned autostart on or off at least once.\n', 'utf8');
+    } catch (error) {
+      console.warn('KeyBar: could not write', markerPath, error);
+    }
+  }
+
+  /**
+   * Nothing has been chosen yet: no marker and no agent (an agent means
+   * 0.2.0 or the user already turned autostart on).
+   */
+  function isFirstRun() {
+    if (!markerPath) return false;
+    try {
+      if (fileSystem.existsSync(markerPath)) return false;
+    } catch {
+      return false;
+    }
+    if (readAgent() !== null) {
+      markChosen();
+      return false;
+    }
+    return true;
+  }
 
   function readAgent() {
     try {
@@ -161,6 +197,7 @@ function createKeybarAutostart(options = {}) {
       }
       removeOldAgents();
       writeAgent();
+      markChosen();
     });
   }
 
@@ -173,15 +210,17 @@ function createKeybarAutostart(options = {}) {
         console.error('KeyBar: could not remove launch agent', agentPath, error);
         throw error;
       }
+      markChosen();
     });
   }
 
-  return { repair, enable, disable, isEnabled, name: KEYBAR_LABEL, keybar: true, agentPath, packaged };
+  return { repair, enable, disable, isEnabled, isFirstRun, name: KEYBAR_LABEL, keybar: true, agentPath, packaged };
 }
 
 module.exports = {
   KEYBAR_LABEL,
   AUTOSTART_ARGS,
+  CHOICE_MARKER,
   bundleRoot,
   isPackagedBundle,
   executableFor,
