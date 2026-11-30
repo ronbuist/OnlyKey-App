@@ -40,7 +40,12 @@ describe('macOS app.nw allowlist', () => {
     const src = fs.readFileSync(path.join(rootDir, 'scripts', 'release.mjs'), 'utf8');
     expect(src).toContain('copyAllowlistedAppPayload(appDir, appNw)');
     expect(src).not.toContain('copyDir(appDir, appNw)');
-    expect(src).toContain('mergeUniversalApp');
+    // KeyBar: arm64 only, signed, own DMG (scripts/keybarMac.mjs).
+    expect(src).toContain('ensureOfficialNwjsApp(nwVersion, KEYBAR_ARCH)');
+    expect(src).not.toContain('mergeUniversalApp(');
+    expect(src).toContain('checkArchitecture(niceBin, KEYBAR_ARCH)');
+    expect(src).toContain('signMacApp(finalAppDir');
+    expect(src).toContain('buildKeybarDmg(');
   });
 
   it('does not nest the NW.js runtime inside app.nw', () => {

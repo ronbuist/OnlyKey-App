@@ -9,7 +9,9 @@
  * Linux   → releases/OnlyKey_<ver>_amd64.deb  (requires fakeroot + dpkg-deb)
  *           with --flatpak: releases/OnlyKey_<ver>_x86_64.flatpak instead
  *           (requires flatpak-builder, or the org.flatpak.Builder flatpak)
- * macOS   → releases/OnlyKey_<ver>.dmg  (universal arm64+x64 via lipo; hdiutil UDZO)
+ * macOS   → releases/KeyBar_<ver>_arm64.dmg and releases/KeyBar.app
+ *           (KeyBar: arm64 only, ad-hoc signed with the Hardened Runtime,
+ *           compact DMG layout; see scripts/keybarMac.mjs)
  *
  * Always stages a runnable app bundle under tmp/release/<name>/ before packaging.
  * On macOS, app.nw is the app payload only (not a nested nwjs.app).
@@ -31,11 +33,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveNwjsDir } from './nw-runtime.mjs';
-import {
-  ensureOfficialNwjsApps,
-  mergeUniversalApp,
-  officialNwVersion,
-} from './mac-universal.mjs';
+import { ensureOfficialNwjsApp, officialNwVersion } from './mac-universal.mjs';
+import { KEYBAR_ARCH, buildKeybarDmg, checkArchitecture, signMacApp } from './keybarMac.mjs';
 import {
   DEFAULT_UPDATE_MANIFEST_URL,
   normalizeManifestUrl,
@@ -645,9 +644,11 @@ async function buildMacDmg(appDir, manifest) {
   const finalAppDir = path.join(tmpDir, appBundleName);
   const nwVersion = officialNwVersion(manifest);
 
-  console.log(`Assembling universal macOS .app (NW.js ${nwVersion} arm64+x64)…`);
-  const { arm64App, x64App } = await ensureOfficialNwjsApps(nwVersion);
-  mergeUniversalApp(x64App, arm64App, finalAppDir);
+  // KeyBar: Apple Silicon only, straight from the official NW.js arm64 build.
+  console.log(`Assembling macOS .app (NW.js ${nwVersion} ${KEYBAR_ARCH})…`);
+  const nwApp = await ensureOfficialNwjsApp(nwVersion, KEYBAR_ARCH);
+  if (fs.existsSync(finalAppDir)) fs.rmSync(finalAppDir, { recursive: true, force: true });
+  execFileSync('ditto', [nwApp, finalAppDir]);
   stripLocales(finalAppDir);
   const appNw = path.join(finalAppDir, 'Contents', 'Resources', 'app.nw');
   if (fs.existsSync(appNw)) fs.rmSync(appNw, { recursive: true, force: true });
@@ -677,28 +678,23 @@ async function buildMacDmg(appDir, manifest) {
     fs.renameSync(nwjsBin, niceBin);
   }
 
-  const dmgName = `${manifest.name}_${manifest.version}.dmg`;
-  const dmgPath = path.join(releasesDir, dmgName);
-  if (fs.existsSync(dmgPath)) fs.unlinkSync(dmgPath);
+  checkArchitecture(niceBin, KEYBAR_ARCH);
+  signMacApp(finalAppDir, { entitlements: path.join(rootDir, 'resources', 'osx', 'entitlements.plist') });
+
+  // A ready-to-run copy next to the DMG, for testing without the disk image.
   fs.mkdirSync(releasesDir, { recursive: true });
+  const releasedApp = path.join(releasesDir, appBundleName);
+  if (fs.existsSync(releasedApp)) fs.rmSync(releasedApp, { recursive: true, force: true });
+  execFileSync('ditto', [finalAppDir, releasedApp]);
+  console.log(`App ready: ${releasedApp}`);
 
-  const dmgStage = path.join(tmpDir, 'dmg-root');
-  if (fs.existsSync(dmgStage)) fs.rmSync(dmgStage, { recursive: true, force: true });
-  fs.mkdirSync(dmgStage, { recursive: true });
-  copyDir(finalAppDir, path.join(dmgStage, appBundleName));
-  fs.symlinkSync('/Applications', path.join(dmgStage, 'Applications'));
-
-  console.log('Building DMG with hdiutil…');
-  try {
-    run(
-      `hdiutil create -volname "${manifest.productName}" -srcfolder "${dmgStage}" -ov -format UDZO "${dmgPath}"`
-    );
-    console.log(`DMG ready: ${dmgPath}`);
-    return dmgPath;
-  } catch (err) {
-    console.warn('hdiutil failed — staged .app kept at:', finalAppDir);
-    throw err;
-  }
+  return buildKeybarDmg({
+    appDir: finalAppDir,
+    volumeName: manifest.productName,
+    dmgPath: path.join(releasesDir, `${manifest.name}_${manifest.version}_${KEYBAR_ARCH}.dmg`),
+    licensePath: path.join(rootDir, 'LICENSE.txt'),
+    workDir: tmpDir,
+  });
 }
 
 async function main() {
@@ -706,7 +702,7 @@ async function main() {
   const platform =
     process.platform === 'darwin' ? 'osx' : process.platform === 'linux' ? 'linux' : 'windows';
 
-  console.log(`OnlyKey App ${manifest.version} — release packaging (${platform})`);
+  console.log(`${manifest.productName} ${manifest.version} — release packaging (${platform})`);
 
   if (!skipAudit) {
     run('npm audit --omit=optional');
@@ -746,6 +742,11 @@ async function main() {
     // not listed in the update manifest.
     console.log('Flatpak bundle:', artifact);
     console.log(`Install with: flatpak install --user "${artifact}"`);
+  } else if (artifact && platform === 'osx') {
+    // KeyBar: signed above (ad-hoc unless CODESIGN_IDENTITY was set); no update manifest.
+    console.log('DMG:', artifact);
+    console.log('App:', path.join(releasesDir, `${manifest.productName}.app`));
+    console.log('Check the signature with: codesign -dv --verbose=2 "releases/KeyBar.app"');
   } else if (artifact) {
     console.log('Unsigned installer:', artifact);
     console.log('Sign this file in place (Authenticode / notarize), then hash the signed copy:');
