@@ -45,6 +45,7 @@ const NO_DEVICE = Object.freeze({
   configMode: false,
   duo: false,
   known: false,
+  pinProblem: null,
 });
 
 /** Accepts whatever the page reported and returns a clean snapshot. */
@@ -59,6 +60,7 @@ function normalizeState(raw) {
     configMode: !!raw.configMode,
     duo: !!raw.duo,
     known: !!raw.known,
+    pinProblem: raw.pinProblem === 'incorrect' || raw.pinProblem === 'max-attempts' ? raw.pinProblem : null,
   };
 }
 

@@ -14,6 +14,7 @@ const userPreferences = require('./userPreferences.cjs');
 const { createLoginAutostart, loginItemLeftover } = require('./loginAutostart.cjs');
 const { createKeybarAutostart } = require('./keybarAutostart.cjs');
 const keybarMenu = require('./keybarMenu.cjs');
+const { createUnlockWindowController } = require('./keybarUnlockWindow.cjs');
 
 const SUPPRESS_SHOW_KEY = 'onlykeySuppressShow';
 const LOGIN_ITEM_EXPLAINED_KEY = 'onlykey.loginItemAccessExplained';
@@ -215,6 +216,7 @@ const state = {
   keybarPoll: null,
   keybarSignature: '',
   keybarDeviceState: null,
+  keybarUnlock: null,
   autoLaunch: null,
   userRevealedWindow: false,
   macLoginItemsDeferred: false,
@@ -1293,7 +1295,7 @@ function buildKeybarTrayMenu(autoLaunchMenuItem, autoUpdateFWMenuItem, autoLaunc
     actions: {
       unlock: () => {
         trayLog('menu click Unlock');
-        executeShowMainWindow();
+        keybarUnlockWindow().openFromMenu();
       },
       open: () => {
         trayLog('menu click Open');
@@ -1343,10 +1345,55 @@ function showKeybarTab(tab) {
   executeShowMainWindow();
 }
 
+/** The main window is on screen (opened from the menu and not closed since). */
+function isMainWindowShown() {
+  return !!state.userRevealedWindow && !readSuppressShow() && !localSuppressShow();
+}
+
+/** keybar/unlock.html next to the page (dist/ in a build, the Vite server in dev). */
+function keybarUnlockUrl() {
+  for (const page of appPageWindow()) {
+    try {
+      const href = page && page.location && page.location.href;
+      if (href && !/^(about|devtools|chrome-devtools):/.test(href)) return new URL('keybar/unlock.html', href).href;
+    } catch {
+      // try the next one
+    }
+  }
+  return null;
+}
+
+/** Hands a DUO PIN to the page, which sends it to the key. The PIN is not logged. */
+function submitKeybarPin(pin) {
+  for (const page of appPageWindow()) {
+    if (page && typeof page.keybarUnlock === 'function') return page.keybarUnlock(pin);
+  }
+  return Promise.resolve(false);
+}
+
+function keybarUnlockWindow() {
+  if (!state.keybarUnlock) {
+    state.keybarUnlock = createUnlockWindowController({
+      nwApi: nw,
+      unlockUrl: keybarUnlockUrl,
+      isMainVisible: isMainWindowShown,
+      showMainWindow: executeShowMainWindow,
+      submitPin: submitKeybarPin,
+      log: trayLog,
+    });
+  }
+  return state.keybarUnlock;
+}
+
 /** Icon and menu follow the key: checked twice a second, rebuilt only on a change. */
 function refreshKeybarTray() {
   if (!state.tray || state.stopped) return;
   const deviceState = keybarMenu.normalizeState(readKeybarDeviceState());
+  try {
+    keybarUnlockWindow().onState(deviceState);
+  } catch (error) {
+    trayLog('keybar unlock window failed', { error: String(error) });
+  }
   const signature = keybarMenu.menuSignature(deviceState, [!!userPreferences.autoLaunch, !!userPreferences.autoUpdateFW]);
   if (signature === state.keybarSignature) return;
   state.keybarSignature = signature;
@@ -1645,6 +1692,7 @@ function stop() {
     clearInterval(state.keybarPoll);
     state.keybarPoll = null;
   }
+  if (state.keybarUnlock) state.keybarUnlock.close();
   if (state.commandPoll) {
     clearInterval(state.commandPoll);
     state.commandPoll = null;

@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDeviceStore } from '../../store/useDeviceStore';
 import { DeviceType } from '../../api/device/types';
-import { keybarShowTab, keybarTrayState, registerKeybarTrayHost } from '../keybarTrayHost';
+import { keybarShowTab, keybarTrayState, keybarUnlock, pinProblemFrom, registerKeybarTrayHost } from '../keybarTrayHost';
 
 describe('keybarTrayHost', () => {
   beforeEach(() => {
@@ -27,7 +27,36 @@ describe('keybarTrayHost', () => {
       configMode: false,
       duo: true,
       known: true,
+      pinProblem: null,
     });
+  });
+
+  it('maps the store PIN error like LockScreen does', () => {
+    expect(pinProblemFrom(null)).toBeNull();
+    expect(pinProblemFrom('Incorrect PIN, try again')).toBe('incorrect');
+    expect(pinProblemFrom('INITIALIZED-D')).toBe('incorrect');
+    expect(pinProblemFrom('Exceeded password attempts')).toBe('max-attempts');
+    expect(pinProblemFrom('something else')).toBeNull();
+  });
+
+  it('sends a DUO PIN through the device and probes the status', async () => {
+    const device = { sendPinDUO: vi.fn(async () => {}), refreshStatus: vi.fn(async () => {}) };
+    useDeviceStore.setState({ isLocked: true, device: device as never, pinError: 'Incorrect PIN' });
+    await expect(keybarUnlock('123456')).resolves.toBe(true);
+    expect(device.sendPinDUO).toHaveBeenCalledWith(['123456'], false);
+    expect(device.refreshStatus).toHaveBeenCalled();
+    expect(useDeviceStore.getState().pinError).toBeNull();
+  });
+
+  it('sends nothing when the key is unlocked, not a DUO, or out of attempts', async () => {
+    const device = { sendPinDUO: vi.fn(async () => {}), refreshStatus: vi.fn(async () => {}) };
+    useDeviceStore.setState({ isLocked: false, device: device as never });
+    await expect(keybarUnlock('1')).resolves.toBe(false);
+    useDeviceStore.setState({ isLocked: true, deviceType: DeviceType.CLASSIC });
+    await expect(keybarUnlock('1')).resolves.toBe(false);
+    useDeviceStore.setState({ deviceType: DeviceType.DUO, pinError: 'Exceeded password attempts' });
+    await expect(keybarUnlock('1')).resolves.toBe(false);
+    expect(device.sendPinDUO).not.toHaveBeenCalled();
   });
 
   it('reports a bootloader and an unknown device type', () => {
@@ -49,5 +78,6 @@ describe('keybarTrayHost', () => {
     registerKeybarTrayHost(target);
     expect(typeof target.keybarTrayState).toBe('function');
     expect(typeof target.keybarShowTab).toBe('function');
+    expect(typeof target.keybarUnlock).toBe('function');
   });
 });
