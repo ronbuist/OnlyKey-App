@@ -33,7 +33,12 @@ feature below was built again in 6.0's structure.
   `~/Library/LaunchAgents/KeyBar.plist` (no Login Item, so no "control System
   Events" prompt). It is on after the first launch until you turn it off in
   *App Settings*. 6.0's own autostart did not start the app after a reboot on
-  our test Mac.
+  our test Mac: its `Info.plist` sets `LSFileQuarantineEnabled`, so the
+  launch agent the app writes gets the `com.apple.quarantine` attribute, and
+  launchd refuses a quarantined agent (`launchctl bootstrap` says only
+  "5: Input/output error"; the system log says "Refusing to execute/trust
+  quarantined program/file"). KeyBar's `Info.plist` leaves that key out, and
+  KeyBar removes the attribute from its agent if it is there.
 - **Runs next to the official app** with its own name, bundle ID
   (`net.buist.keybar`), icon, settings folder
   (`~/Library/Application Support/KeyBar`) and launch agent. KeyBar never
@@ -167,6 +172,11 @@ shows `Signature=adhoc` and `flags=0x10002(adhoc,runtime)`.
 
 ## Troubleshooting
 
+- KeyBar does not start at login: `launchctl print gui/$(id -u)/KeyBar`
+  should find the service. If not, `launchctl bootstrap gui/$(id -u)
+  ~/Library/LaunchAgents/KeyBar.plist` loads it by hand, and
+  `log show --last 2m --predicate 'process == "launchd"' | grep -i keybar`
+  shows why launchd refuses it.
 - `npm run start:debug` starts with DevTools and tray logging
   (`tmp/tray-debug.log`).
 - To see the built app's log, quit KeyBar and run
