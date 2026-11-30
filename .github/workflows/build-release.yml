@@ -1,10 +1,9 @@
 name: Build Release
 
+# KeyBar: macOS (Apple Silicon) only, and only when started by hand
+# (Actions > Build Release > Run workflow). Upstream builds Windows, Linux and
+# macOS installers on every branch push; KeyBar is a macOS-only app.
 on:
-  push:
-    branches-ignore:
-      - main
-      - master
   workflow_dispatch:
 
 concurrency:
@@ -19,13 +18,10 @@ env:
 
 jobs:
   release:
-    name: ${{ matrix.os }} installer
-    runs-on: ${{ matrix.os }}
+    name: macOS arm64 DMG
+    # macos-latest runs on Apple Silicon, so the arm64 build runs natively.
+    runs-on: macos-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
 
@@ -34,50 +30,27 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
-      - name: Install NSIS (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          # The Chocolatey feed sometimes times out (504); retry, then fail here
-          # rather than later with "spawn makensis ENOENT".
-          $nsisDir = 'C:\Program Files (x86)\NSIS'
-          for ($i = 1; $i -le 4; $i++) {
-            if ((Get-Command makensis -ErrorAction SilentlyContinue) -or (Test-Path "$nsisDir\makensis.exe")) { break }
-            choco install nsis -y --no-progress
-            if (-not (Test-Path "$nsisDir\makensis.exe")) { Start-Sleep -Seconds (15 * $i) }
-          }
-          if (Test-Path "$nsisDir\makensis.exe") { Add-Content -Path $env:GITHUB_PATH -Value $nsisDir }
-          elseif (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { throw 'NSIS (makensis) could not be installed' }
-
-      # Full install so the pinned NW.js 0.104.1 runtime is downloaded.
-      # Use the production (non-SDK) build — tray/HID regressions show up there.
-      # macOS release additionally fetches official osx-x64 + osx-arm64 zips
-      # and lipo-merges them into a universal .app (scripts/mac-universal.mjs).
+      # Full install, so the NW.js runtime from package.json is downloaded.
       - name: Install dependencies
         run: npm ci
 
       # release:skip-audit skips "npm audit" (not useful for CI test builds).
-      # Internally calls "npm run build" (Vite) then stages + packages.
+      # Builds with Vite, signs ad-hoc with the Hardened Runtime and makes the DMG
+      # (scripts/keybarMac.mjs). The runner cannot let the terminal control Finder,
+      # so this DMG gets Finder's default layout; build on a Mac for the custom one.
       - name: Build release package
         run: npm run release:skip-audit
 
-      - name: Upload release artifact
-        id: upload-artifact
+      - name: Upload DMG
         uses: actions/upload-artifact@v7
         with:
-          name: onlykey-installer-${{ runner.os }}
-          path: releases/*
+          name: keybar-macos-arm64
+          path: releases/*.dmg
           if-no-files-found: error
           retention-days: 14
 
-      - name: Output artifact download URL
-        run: |
-          echo "Installer artifact uploaded."
-          echo "Download URL: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}#artifacts"
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-
-      - name: List built installer
+      - name: Show the DMG and the app's signature
         continue-on-error: true
-        run: node -e "const fs=require('fs');const path=require('path');for (const n of fs.readdirSync('releases')) { const s=fs.statSync(path.join('releases',n)); console.log(n, s.size, 'bytes'); }"
+        run: |
+          ls -l releases
+          codesign -dv --verbose=2 releases/KeyBar.app
