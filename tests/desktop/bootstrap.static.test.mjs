@@ -89,6 +89,15 @@ describe('desktop bootstrap static checks', () => {
     expect(args).toMatch(/--disable-features=\S*\bCalculateNativeWinOcclusion\b/);
   });
 
+  it('KeyBar: the sidebar shows KeyBar, not the OnlyKey logo (LICENSE.txt clauses 4 and 5)', () => {
+    const app = fs.readFileSync(path.join(rootDir, 'src', 'App.tsx'), 'utf8');
+    expect(app).not.toMatch(/onlykey-logo/i);
+    expect(app).toContain('keybar-brand');
+    expect(app).toContain('./keybar/keybar-icon.png');
+    expect(fs.existsSync(path.join(rootDir, 'public', 'images', 'onlykey-logo_full.png'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'public', 'keybar', 'keybar-icon.png'))).toBe(true);
+  });
+
   it('tray icon assets exist', () => {
     for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png']) {
       expect(fs.existsSync(path.join(rootDir, 'resources', 'keybar', icon))).toBe(true);

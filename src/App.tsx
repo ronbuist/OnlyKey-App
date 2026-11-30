@@ -59,12 +59,14 @@ const App: React.FC = () => {
 
       <div className="w-56 shrink-0 bg-ok-gray flex flex-col min-h-0 h-full border-r border-white/10">
         <div className="sidebar-brand shrink-0 p-3 flex items-center justify-between gap-2 min-w-0">
-          <img
-            src="./images/onlykey-logo_full.png"
-            alt="OnlyKey"
-            className="app-logo"
-            draggable={false}
-          />
+          {/* KeyBar: the OnlyKey logo may not be used in a derived product (LICENSE.txt). */}
+          <div className="keybar-brand" data-testid="keybar-brand">
+            <img src="./keybar/keybar-icon.png" alt="" className="keybar-brand-icon" draggable={false} />
+            <div className="keybar-brand-text">
+              <div className="keybar-brand-name">KeyBar</div>
+              <div className="keybar-brand-tagline text-secondary">for OnlyKey devices</div>
+            </div>
+          </div>
           <ThemeToggle />
         </div>
 

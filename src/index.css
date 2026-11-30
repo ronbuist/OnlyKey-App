@@ -464,7 +464,37 @@ html.light .status-success {
   color: #166534;
 }
 
-/* Full ONLYKEY wordmark */
+/* KeyBar: icon + name instead of the OnlyKey wordmark */
+.keybar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.keybar-brand-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+}
+
+.keybar-brand-text {
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.keybar-brand-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.keybar-brand-tagline {
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/* Full ONLYKEY wordmark (upstream; not used by KeyBar) */
 .app-logo {
   height: 1.65rem;
   width: auto;
