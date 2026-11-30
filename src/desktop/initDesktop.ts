@@ -1,5 +1,6 @@
 import { loadDesktopShell } from './appRoot';
 import { bindWindowVisibilityHandlers } from './windowVisibility';
+import { registerKeybarTrayHost } from './keybarTrayHost';
 
 function ensureDesktopStarted(): void {
   try {
@@ -10,6 +11,8 @@ function ensureDesktopStarted(): void {
 }
 
 export async function initDesktop(): Promise<void> {
+  // KeyBar: before the shell starts, so the first menu already shows the key's state.
+  registerKeybarTrayHost();
   ensureDesktopStarted();
   const win = nw.Window.get();
   bindWindowVisibilityHandlers(win);

@@ -13,6 +13,7 @@ const os = require('os');
 const userPreferences = require('./userPreferences.cjs');
 const { createLoginAutostart, loginItemLeftover } = require('./loginAutostart.cjs');
 const { createKeybarAutostart } = require('./keybarAutostart.cjs');
+const keybarMenu = require('./keybarMenu.cjs');
 
 const SUPPRESS_SHOW_KEY = 'onlykeySuppressShow';
 const LOGIN_ITEM_EXPLAINED_KEY = 'onlykey.loginItemAccessExplained';
@@ -210,6 +211,10 @@ const state = {
   mainAppWindow: null,
   stopped: false,
   pendingTimers: [],
+  // KeyBar menu-bar state (refreshKeybarTray)
+  keybarPoll: null,
+  keybarSignature: '',
+  keybarDeviceState: null,
   autoLaunch: null,
   userRevealedWindow: false,
   macLoginItemsDeferred: false,
@@ -561,7 +566,7 @@ function markTrayReady(ready) {
           pid: process.pid,
           ts: Date.now(),
           menuLabels: [...state.menuLabels],
-          hasQuitMenuItem: state.menuLabels.includes('Quit OnlyKey App'),
+          hasQuitMenuItem: state.menuLabels.some((label) => /^Quit /.test(label)),
         })
       );
     } else if (fs.existsSync(trayReadyPath())) {
@@ -715,6 +720,7 @@ function forEachMainWindow(callback) {
 }
 
 // KeyBar: white template icons, greyed out while no OnlyKey is connected.
+const KEYBAR_TRAY_ICON = 'keybar-tray.png';
 const KEYBAR_TRAY_ICON_DISCONNECTED = 'keybar-tray-disconnected.png';
 
 function resolveTrayIconPath(fileName = KEYBAR_TRAY_ICON_DISCONNECTED) {
@@ -1246,6 +1252,8 @@ function buildTrayMenu(autoLaunch) {
     },
   });
 
+  if (keybarMenuBarOnly) return buildKeybarTrayMenu(autoLaunchMenuItem, autoUpdateFWMenuItem, autoLaunch);
+
   settingsMenu.append(showWindowMenuItem);
   settingsMenu.append(new nw.MenuItem({ type: 'separator' }));
   settingsMenu.append(autoLaunchMenuItem);
@@ -1265,6 +1273,99 @@ function buildTrayMenu(autoLaunch) {
   ];
 
   return settingsMenu;
+}
+
+/**
+ * KeyBar: the full menu-bar menu (keybarMenu.cjs). Only the start-at-login and
+ * firmware-check settings stay: KeyBar does not update itself, and closing the
+ * window always hides it.
+ */
+function buildKeybarTrayMenu(autoLaunchMenuItem, autoUpdateFWMenuItem, autoLaunch) {
+  autoLaunchMenuItem.label = 'Start KeyBar at login';
+  if (autoLaunch && autoLaunch.keybar && !autoLaunch.packaged) {
+    // A development run (npm start) cannot be started at login.
+    autoLaunchMenuItem.label = 'Start KeyBar at login (built app only)';
+    autoLaunchMenuItem.enabled = false;
+  }
+  const { menu, labels } = keybarMenu.buildKeybarMenu(nw, {
+    state: state.keybarDeviceState,
+    settingsItems: [autoLaunchMenuItem, autoUpdateFWMenuItem],
+    actions: {
+      unlock: () => {
+        trayLog('menu click Unlock');
+        executeShowMainWindow();
+      },
+      open: () => {
+        trayLog('menu click Open');
+        dispatchTrayCommand('show');
+      },
+      showTab: (tab) => {
+        trayLog('menu click tab', { tab });
+        showKeybarTab(tab);
+      },
+      about: () => {
+        trayLog('menu click About');
+        executeShowMainWindow();
+      },
+      quit: () => {
+        trayLog('menu click Quit');
+        dispatchTrayCommand('quit');
+      },
+    },
+  });
+  state.menuLabels = labels;
+  return menu;
+}
+
+/** Reads the key's state from the page (src/desktop/keybarTrayHost.ts). */
+function readKeybarDeviceState() {
+  for (const page of appPageWindow()) {
+    try {
+      if (page && typeof page.keybarTrayState === 'function') return page.keybarTrayState();
+    } catch (error) {
+      trayLog('keybarTrayState failed', { error: String(error) });
+    }
+  }
+  return null;
+}
+
+function showKeybarTab(tab) {
+  for (const page of appPageWindow()) {
+    try {
+      if (page && typeof page.keybarShowTab === 'function') {
+        page.keybarShowTab(tab);
+        break;
+      }
+    } catch (error) {
+      trayLog('keybarShowTab failed', { error: String(error) });
+    }
+  }
+  executeShowMainWindow();
+}
+
+/** Icon and menu follow the key: checked twice a second, rebuilt only on a change. */
+function refreshKeybarTray() {
+  if (!state.tray || state.stopped) return;
+  const deviceState = keybarMenu.normalizeState(readKeybarDeviceState());
+  const signature = keybarMenu.menuSignature(deviceState, [!!userPreferences.autoLaunch, !!userPreferences.autoUpdateFW]);
+  if (signature === state.keybarSignature) return;
+  state.keybarSignature = signature;
+  state.keybarDeviceState = deviceState;
+  const kind = keybarMenu.iconKind(deviceState);
+  try {
+    state.tray.icon = resolveTrayIconPath(kind === 'disconnected' ? KEYBAR_TRAY_ICON_DISCONNECTED : KEYBAR_TRAY_ICON);
+    state.tray.tooltip = keybarMenu.describeState(deviceState);
+  } catch (error) {
+    trayLog('keybar icon update failed', { error: String(error) });
+  }
+  assignTrayMenu(buildTrayMenu(state.autoLaunch));
+  trayLog('keybar tray refreshed', { status: keybarMenu.describeState(deviceState) });
+}
+
+function startKeybarTrayPoll() {
+  if (!keybarMenuBarOnly || state.keybarPoll) return;
+  refreshKeybarTray();
+  state.keybarPoll = setInterval(refreshKeybarTray, 500);
 }
 
 /**
@@ -1404,6 +1505,7 @@ async function initTray() {
   }
 
   assignTrayMenu(settingsMenu);
+  startKeybarTrayPoll();
   trayLog('initTray complete', { iconPath, menuItems: state.menuLabels.length });
   markTrayReady(true);
   scheduleMacLoginItemCleanup();
@@ -1539,6 +1641,10 @@ function startWindowPoll(tick, maxPolls) {
 function stop() {
   state.stopped = true;
   stopLoginItemPoll();
+  if (state.keybarPoll) {
+    clearInterval(state.keybarPoll);
+    state.keybarPoll = null;
+  }
   if (state.commandPoll) {
     clearInterval(state.commandPoll);
     state.commandPoll = null;
@@ -1569,7 +1675,7 @@ function getTestState() {
     closeHandlerBound: !!(win && win._onlykeyCloseBound),
     menuLabels,
     hasQuitMenuItem:
-      state.menuLabels.includes('Quit OnlyKey App') || !!trayMeta?.hasQuitMenuItem,
+      state.menuLabels.some((label) => /^Quit /.test(label)) || !!trayMeta?.hasQuitMenuItem,
     iconPath,
     iconExists: fs.existsSync(iconPath),
     closeToTray: readCloseToTray(),

@@ -187,6 +187,7 @@ export const DESKTOP_SHELL_FILES = [
   'desktopInject.js',
   'loginAutostart.cjs',
   'keybarAutostart.cjs',
+  'keybarMenu.cjs',
 ];
 
 /**

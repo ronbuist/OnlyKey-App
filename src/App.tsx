@@ -81,8 +81,8 @@ const App: React.FC = () => {
 
         <div className="sidebar-status" data-testid="sidebar-status">
           <div className="sidebar-status-row" data-testid="app-version">
-            <span>App</span>
-            <span>v6.0.0</span>
+            <span>KeyBar</span>
+            <span title="Based on OnlyKey App 6.0.0">v1.0.0</span>
           </div>
           <div className="sidebar-status-row">
             <span>Status</span>
