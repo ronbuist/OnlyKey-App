@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256 } from 'js-sha256';
 import { userPreferences } from '../userPreferences';
 import {
@@ -16,10 +16,15 @@ import {
   isHttpsUrl,
   normalizeSha256,
   readLocalAppPackage,
+  setKeybarSelfUpdateDisabledForTests,
   showUpdateInFolder,
   updateUrlPrefix,
   verifySha256,
 } from '../updater';
+
+// KeyBar turns the self-update off; these upstream tests exercise the flow itself.
+beforeEach(() => setKeybarSelfUpdateDisabledForTests(false));
+afterAll(() => setKeybarSelfUpdateDisabledForTests(true));
 
 const MANIFEST = 'https://example.com/manifest.json';
 const S3_MANIFEST = 'https://s3.amazonaws.com/onlykey-app/releases/latest/manifest.json';
@@ -220,6 +225,16 @@ describe('checkAppUpdate', () => {
     );
     expect(fetchFn).toHaveBeenCalledOnce();
     expect(result.kind).toBe('current');
+  });
+
+  it('KeyBar: skips by default, even when forced, without touching the network', async () => {
+    setKeybarSelfUpdateDisabledForTests(true);
+    const fetchFn = vi.fn();
+    await expect(
+      checkAppUpdate({ fetchFn: fetchFn as never, readPackage: readPkg(), isFlatpak: () => false }, { force: true }),
+    ).resolves.toEqual({ kind: 'skipped', reason: 'keybar' });
+    expect(fetchFn).not.toHaveBeenCalled();
+    setKeybarSelfUpdateDisabledForTests(false);
   });
 
   it('skips when not desktop (3)', async () => {

@@ -21,7 +21,7 @@ export type AppUpdatePhase =
   | 'up-to-date'
   | 'error';
 
-export type AppUpdateUiCode = AppUpdateErrorCode | 'missing-platform' | 'flatpak-managed';
+export type AppUpdateUiCode = AppUpdateErrorCode | 'missing-platform' | 'flatpak-managed' | 'keybar-managed';
 
 export function appUpdateUserMessage(
   code: AppUpdateUiCode,
@@ -47,6 +47,8 @@ export function appUpdateUserMessage(
       return 'The downloaded installer failed integrity verification (SHA-256). The file was discarded.';
     case 'missing-platform':
       return 'No installer is published for this operating system yet.';
+    case 'keybar-managed':
+      return 'KeyBar does not update itself. New versions are published at github.com/ronbuist/onlykey-app/releases.';
     case 'flatpak-managed':
       return 'This copy of OnlyKey was installed with Flatpak. Update it with your software center or `flatpak update`.';
     case 'apply-failed':
@@ -209,6 +211,10 @@ async function runCheck(force: boolean): Promise<void> {
           error: appUpdateUserMessage('missing-platform'),
         });
       }
+      return;
+    }
+    if (result.kind === 'skipped' && result.reason === 'keybar' && force) {
+      presentError('keybar-managed', { prompt: true });
       return;
     }
     if (result.kind === 'skipped' && result.reason === 'flatpak' && force) {

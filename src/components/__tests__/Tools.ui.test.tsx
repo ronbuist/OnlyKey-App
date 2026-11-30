@@ -24,10 +24,10 @@ describe('Tools page', () => {
     expect(screen.queryByRole('link', { name: /gpg agent|ssh agent/i })).not.toBeInTheDocument();
   });
 
-  it('includes the app-update settings card', () => {
+  it('KeyBar: has no app-update settings card (KeyBar does not update itself)', () => {
     renderWithProviders(<Tools />);
-    expect(screen.getByTestId('app-update-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('check-now')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-update-settings')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('check-now')).not.toBeInTheDocument();
   });
 
   it('does not host firmware update controls', () => {

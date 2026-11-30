@@ -365,6 +365,8 @@ export function copyAllowlistedAppPayload(srcDir, destDir) {
   }
 }
 
+const KEYBAR_TRAY_ICONS = ['keybar-tray.png', 'keybar-tray-disconnected.png'];
+
 function copyAppPayloadFromRepo(destDir, manifest) {
   fs.mkdirSync(destDir, { recursive: true });
   copyDir(path.join(rootDir, 'dist'), path.join(destDir, 'dist'));
@@ -373,11 +375,13 @@ function copyAppPayloadFromRepo(destDir, manifest) {
   // Only copy runtime-needed resources (tray icon); platform-specific packaging
   // files (NSIS scripts, DMG backgrounds, deb control, etc.) are consumed
   // directly from rootDir/resources/ by the OS-specific build steps.
-  const trayIconSrc = path.join(rootDir, 'resources', 'ok-tray-logo.png');
-  if (fs.existsSync(trayIconSrc)) {
-    const resourcesDest = path.join(destDir, 'resources');
-    fs.mkdirSync(resourcesDest, { recursive: true });
-    fs.copyFileSync(trayIconSrc, path.join(resourcesDest, 'ok-tray-logo.png'));
+  // KeyBar: the menu-bar icons (connected / no OnlyKey connected).
+  const resourcesDest = path.join(destDir, 'resources');
+  fs.mkdirSync(resourcesDest, { recursive: true });
+  for (const trayIcon of KEYBAR_TRAY_ICONS) {
+    const src = path.join(rootDir, 'resources', 'keybar', trayIcon);
+    if (!fs.existsSync(src)) throw new Error(`release: menu-bar icon missing: resources/keybar/${trayIcon}`);
+    fs.copyFileSync(src, path.join(resourcesDest, trayIcon));
   }
 
   for (const desktopFile of DESKTOP_SHELL_FILES) {

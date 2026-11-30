@@ -1,10 +1,10 @@
 {
-  "name": "OnlyKey",
-  "productName": "OnlyKey App",
-  "version": "6.0.0",
-  "version_name": "6.0.0",
-  "description": "Setup and configure OnlyKey",
-  "main": "dist/index.html",
+  "name": "KeyBar",
+  "productName": "KeyBar",
+  "version": "1.0.0",
+  "version_name": "1.0.0 (based on OnlyKey App 6.0.0)",
+  "description": "Menu-bar app to set up and configure OnlyKey devices (unofficial fork of the OnlyKey App)",
+  "main": "tests/desktop/hide-show.harness.html",
   "scripts": {
     "dev": "vite",
     "dev:server": "concurrently -k \"npm run dev\" \"wait-on http://localhost:5173 && node scripts/start-desktop.mjs --dev-server\"",
@@ -85,7 +85,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.11.0",
     "happy-dom": "^21.0.4",
-    "nw": "0.104.1",
+    "nw": "0.121.0",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.67.0",
@@ -111,7 +111,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/trustcrypto/OnlyKey-App.git"
+    "url": "git+https://github.com/ronbuist/onlykey-app.git"
   },
   "keywords": [
     "OnlyKey",
@@ -125,9 +125,9 @@
   "author": "CryptoTrust <admin@crp.to>",
   "license": "Apache-2.0",
   "bugs": {
-    "url": "https://onlykey.discourse.group/"
+    "url": "https://github.com/ronbuist/onlykey-app/issues"
   },
-  "homepage": "https://github.com/trustcrypto/OnlyKey-App#readme",
+  "homepage": "https://github.com/ronbuist/onlykey-app#readme",
   "window": {
     "icon": "icon.png",
     "show": false,
@@ -142,6 +142,6 @@
   "allowScripts": {
     "esbuild@0.28.1": true,
     "fsevents@2.3.3": true,
-    "nw@0.104.1": true
+    "nw@0.121.0": true
   }
 }

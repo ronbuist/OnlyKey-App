@@ -8,6 +8,18 @@ declare const require: NodeRequire;
 export const DEFAULT_MANIFEST_URL =
   'https://s3.amazonaws.com/onlykey-app/releases/latest/manifest.json';
 
+/** KeyBar does not update itself (see checkAppUpdate). Only tests turn this off. */
+let keybarSelfUpdateDisabled = true;
+
+export function isKeybarSelfUpdateDisabled(): boolean {
+  return keybarSelfUpdateDisabled;
+}
+
+/** Test hook: lets the upstream updater tests run the update flow KeyBar skips. */
+export function setKeybarSelfUpdateDisabledForTests(disabled: boolean): void {
+  keybarSelfUpdateDisabled = disabled;
+}
+
 export const APP_UPDATE_SESSION_KEY = 'ok-app-update-checked-session';
 
 export interface RemotePackage {
@@ -46,7 +58,7 @@ export class AppUpdateError extends Error {
 }
 
 export type AppUpdateCheckResult =
-  | { kind: 'skipped'; reason: 'not-desktop' | 'pref-disabled' | 'already-checked' | 'flatpak' }
+  | { kind: 'skipped'; reason: 'not-desktop' | 'pref-disabled' | 'already-checked' | 'flatpak' | 'keybar' }
   | { kind: 'current'; currentVersion: string; latestVersion: string }
   | {
       kind: 'available';
@@ -309,6 +321,9 @@ export async function checkAppUpdate(
   opts?: { force?: boolean },
 ): Promise<AppUpdateCheckResult> {
   if (!isDesktop(io)) return { kind: 'skipped', reason: 'not-desktop' };
+  // KeyBar: never check. The official update package would replace KeyBar with
+  // the official OnlyKey App. New KeyBar versions come from its GitHub releases.
+  if (keybarSelfUpdateDisabled) return { kind: 'skipped', reason: 'keybar' };
   if ((io.isFlatpak ?? isFlatpakSandbox)()) return { kind: 'skipped', reason: 'flatpak' };
 
   const force = !!opts?.force;

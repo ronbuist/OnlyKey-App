@@ -295,11 +295,11 @@ describe('desktopBg.cjs unit', () => {
     desktop.start();
     await vi.waitFor(() => expect(desktop.getTestState().ownsTray).toBe(true), { timeout: 2000 });
 
-    expect(mock.trayOptions?.icon).toMatch(/ok-tray-logo\.png$/);
+    expect(mock.trayOptions?.icon).toMatch(/keybar-tray-disconnected\.png$/);
     expect(fs.existsSync(mock.trayOptions.icon)).toBe(true);
     if (process.platform === 'darwin') {
       expect(mock.trayOptions).not.toHaveProperty('title');
-      expect(mock.trayOptions.iconsAreTemplates).toBe(false);
+      expect(mock.trayOptions.iconsAreTemplates).toBe(true);
     } else if (process.platform === 'linux') {
       expect(mock.trayOptions.title).toBe('OnlyKey');
     } else {
@@ -313,7 +313,7 @@ describe('desktopBg.cjs unit', () => {
     const desktop = loadDesktopModule();
     desktop.start();
     await vi.waitFor(() => expect(desktop.getTestState().ownsTray).toBe(true), { timeout: 2000 });
-    expect(mock.trayOptions?.icon).toContain('ok-tray-logo.png');
+    expect(mock.trayOptions?.icon).toContain('keybar-tray-disconnected.png');
     expect(fs.existsSync(mock.trayOptions.icon)).toBe(true);
   });
 

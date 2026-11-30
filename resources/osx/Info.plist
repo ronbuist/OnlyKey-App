@@ -11,7 +11,7 @@
   <key>CFBundleIconFile</key>
   <string>icon.icns</string>
   <key>CFBundleIdentifier</key>
-  <string>to.crp.onlykey</string>
+  <string>net.buist.keybar</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
@@ -25,7 +25,7 @@
   <key>LSFileQuarantineEnabled</key>
   <true/>
   <key>LSMinimumSystemVersion</key>
-  <string>10.6.0</string>
+  <string>11.0</string>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>NSSupportsAutomaticGraphicsSwitching</key>

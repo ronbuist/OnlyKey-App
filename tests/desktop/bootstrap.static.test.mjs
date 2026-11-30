@@ -30,7 +30,7 @@ describe('desktop bootstrap static checks', () => {
 
   it('macOS Info.plist uses a unique bundle id', () => {
     const plist = fs.readFileSync(path.join(rootDir, 'resources', 'osx', 'Info.plist'), 'utf8');
-    expect(plist).toContain('to.crp.onlykey');
+    expect(plist).toContain('net.buist.keybar');
     expect(plist).not.toContain('com.intel.nw');
   });
 
@@ -57,8 +57,10 @@ describe('desktop bootstrap static checks', () => {
     expect(launch).toContain('request_show');
   });
 
-  it('tray icon asset exists', () => {
-    expect(fs.existsSync(path.join(rootDir, 'resources', 'ok-tray-logo.png'))).toBe(true);
+  it('tray icon assets exist', () => {
+    for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png']) {
+      expect(fs.existsSync(path.join(rootDir, 'resources', 'keybar', icon))).toBe(true);
+    }
   });
 
   it('package.json boots tray from inject_js_start (nw-tray-example pattern)', () => {
@@ -66,7 +68,7 @@ describe('desktop bootstrap static checks', () => {
     expect(pkg['bg-script']).toBeUndefined();
     expect(pkg.window?.inject_js_start).toBe('desktopInject.js');
     expect(pkg.window?.show).toBe(false);
-    expect(pkg.devDependencies?.nw).toBe('0.104.1');
+    expect(pkg.devDependencies?.nw).toBe('0.121.0');
     expect(pkg.scripts?.['verify:tray']).toBe('node scripts/verify-tray.mjs');
     expect(fs.existsSync(path.join(rootDir, 'desktopBg.cjs'))).toBe(true);
     expect(fs.existsSync(path.join(rootDir, 'desktopInject.js'))).toBe(true);

@@ -3,6 +3,7 @@ import { TOOLTIPS } from '../data/tooltips';
 import { HelpTip } from './ui/HelpTip';
 import { Tooltip } from './ui/Tooltip';
 import AppUpdateSettings from './AppUpdateSettings';
+import { isKeybarSelfUpdateDisabled } from '../desktop/updater';
 
 // apps.onlykey.io serves firmware 3.1.0 and later. A key on v3.0.4 or earlier
 // cannot connect there; the page sends it to apps.crp.to.
@@ -31,7 +32,8 @@ const Tools: React.FC = () => (
       <h2>Tools</h2>
     </header>
     <div className="page-body content-panel">
-      <AppUpdateSettings />
+      {/* KeyBar does not update itself, so there is nothing to set here. */}
+      {!isKeybarSelfUpdateDisabled() && <AppUpdateSettings />}
 
       <section className="tools-section">
         <h3 className="tools-section-title">

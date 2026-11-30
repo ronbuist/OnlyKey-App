@@ -692,7 +692,10 @@ function forEachMainWindow(callback) {
   });
 }
 
-function resolveTrayIconPath() {
+// KeyBar: white template icons, greyed out while no OnlyKey is connected.
+const KEYBAR_TRAY_ICON_DISCONNECTED = 'keybar-tray-disconnected.png';
+
+function resolveTrayIconPath(fileName = KEYBAR_TRAY_ICON_DISCONNECTED) {
   const roots = [resolveAppRoot(), __dirname];
   try {
     if (typeof nw !== 'undefined' && nw.App && nw.App.startPath) {
@@ -705,8 +708,9 @@ function resolveTrayIconPath() {
   const candidates = [];
   for (const root of roots) {
     if (!root) continue;
-    candidates.push(path.join(root, 'resources', 'ok-tray-logo.png'));
-    candidates.push(path.join(root, 'ok-tray-logo.png'));
+    candidates.push(path.join(root, 'resources', fileName));
+    candidates.push(path.join(root, 'resources', 'keybar', fileName));
+    candidates.push(path.join(root, fileName));
   }
 
   for (const candidate of candidates) {
@@ -1349,10 +1353,11 @@ async function initTray() {
   const iconPath = resolveTrayIconPath();
   const trayOptions = { icon: iconPath };
   if (linux) trayOptions.title = 'OnlyKey';
-  if (osx) trayOptions.iconsAreTemplates = false;
+  // KeyBar icons are white template images: macOS adapts them to a light or dark menu bar.
+  if (osx) trayOptions.iconsAreTemplates = true;
   const tray = new nw.Tray(trayOptions);
   state.tray = tray;
-  if (!linux) tray.tooltip = 'OnlyKey Configuration App settings';
+  if (!linux) tray.tooltip = 'KeyBar';
 
   if (!osx) {
     tray.on('click', () => {
@@ -1512,7 +1517,7 @@ function getTestState() {
   try {
     iconPath = resolveTrayIconPath();
   } catch {
-    iconPath = path.join(resolveAppRoot(), 'resources', 'ok-tray-logo.png');
+    iconPath = path.join(resolveAppRoot(), 'resources', 'keybar', KEYBAR_TRAY_ICON_DISCONNECTED);
   }
   const win = nw.Window.get();
   const trayMeta = readTrayReadyMeta();
