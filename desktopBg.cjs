@@ -227,6 +227,14 @@ const state = {
 const osx = os.platform() === 'darwin';
 const linux = os.platform() === 'linux';
 
+/**
+ * KeyBar menu-bar mode (macOS): no Dock icon and no window at start; the window
+ * only opens from the menu-bar icon. The Dock icon is hidden at runtime with
+ * setShowInTaskbar(false). Never use LSUIElement in Info.plist for this:
+ * Chromium then treats the app as one of its helpers and crashes at startup.
+ */
+const keybarMenuBarOnly = osx;
+
 function hasNw() {
   return typeof nw !== 'undefined' && !!nw?.Window;
 }
@@ -606,6 +614,8 @@ function setSuppressShow(value) {
 }
 
 function readCloseToTray() {
+  // KeyBar: closing the window never quits a menu-bar app; Quit is in the menu.
+  if (keybarMenuBarOnly) return true;
   try {
     if (typeof localStorage !== 'undefined') {
       const value = localStorage.getItem('closeToTray');
@@ -742,10 +752,13 @@ function revealWindow(win) {
   } catch {
     // ignore
   }
-  try {
-    if (typeof win.setShowInTaskbar === 'function') win.setShowInTaskbar(true);
-  } catch {
-    // ignore
+  // KeyBar: the window opens without bringing back the Dock icon.
+  if (!keybarMenuBarOnly) {
+    try {
+      if (typeof win.setShowInTaskbar === 'function') win.setShowInTaskbar(true);
+    } catch {
+      // ignore
+    }
   }
   win.show(true);
   win.focus();
@@ -971,6 +984,8 @@ function hasHiddenLaunchArg(arg) {
 
 /** True when this process was started by the OS login entry. */
 function launchedHiddenToTray() {
+  // KeyBar: every launch starts in the menu bar, not only the one at login.
+  if (keybarMenuBarOnly) return true;
   try {
     if (process.env.ONLYKEY_LAUNCHED_HIDDEN === '1') return true;
   } catch {

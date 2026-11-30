@@ -656,6 +656,11 @@ async function buildMacDmg(appDir, manifest) {
     productName: manifest.productName,
     version: manifest.version,
   });
+  if (/<key>(LSUIElement|LSBackgroundOnly)<\/key>/.test(info)) {
+    // Chromium treats a bundle with LSUIElement as one of its helper processes and
+    // aborts at startup. KeyBar hides its Dock icon at runtime instead.
+    throw new Error('Do not set LSUIElement / LSBackgroundOnly in resources/osx/Info.plist: NW.js crashes at startup.');
+  }
   fs.writeFileSync(path.join(finalAppDir, 'Contents', 'Info.plist'), info);
   fs.copyFileSync(
     path.join(rootDir, 'resources', 'osx', 'icon.icns'),

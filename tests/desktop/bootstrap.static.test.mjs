@@ -28,6 +28,14 @@ describe('desktop bootstrap static checks', () => {
     expect(inject).toContain("require('./desktopBg.cjs')");
   });
 
+  it('KeyBar: menu-bar mode hides the Dock icon at runtime, not with LSUIElement', () => {
+    const plist = fs.readFileSync(path.join(rootDir, 'resources', 'osx', 'Info.plist'), 'utf8');
+    const shell = fs.readFileSync(path.join(rootDir, 'desktopBg.cjs'), 'utf8');
+    expect(plist).not.toMatch(/LSUIElement|LSBackgroundOnly/);
+    expect(shell).toContain('const keybarMenuBarOnly = osx;');
+    expect(shell).toContain('setShowInTaskbar(false)');
+  });
+
   it('macOS Info.plist uses a unique bundle id', () => {
     const plist = fs.readFileSync(path.join(rootDir, 'resources', 'osx', 'Info.plist'), 'utf8');
     expect(plist).toContain('net.buist.keybar');
