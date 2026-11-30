@@ -41,6 +41,11 @@ function isSuppressShow(_win: NwWindow): boolean {
 }
 
 export function ensureWindowVisible(win: NwWindow): void {
+  // KeyBar (macOS menu-bar app): the page never shows the window by itself; the
+  // desktop shell does (menu, unlock window, prompts). In a build started from
+  // Finder the page cannot see the shell's suppress-show file (it looks under
+  // nw.App.startPath, which is "/"), so it would open the window at every launch.
+  if (keybarMenuBarOnly()) return;
   if (isSuppressShow(win)) return;
   if (win.isMinimized && win.restore) win.restore();
   if (!win.isVisible) win.show(true);

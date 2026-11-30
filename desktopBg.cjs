@@ -68,6 +68,16 @@ function resolveAppRoot() {
 // /Applications is owned by the user, so it is writable and the W_OK check
 // below would accept it. Use the per-user directory for any app root inside
 // a .app bundle; dev checkouts keep <root>/tmp.
+/**
+ * KeyBar (macOS): its own per-user temp folders (~/.config/KeyBar/app-tmp,
+ * $TMPDIR/keybar-app), so it never shares tray-command.json or the
+ * suppress-show flag with the official app. Linux keeps upstream's names,
+ * which its onlykey-launch wrapper expects.
+ */
+function keybarTmpName(keybarName, upstreamName) {
+  return os.platform() === 'darwin' ? keybarName : upstreamName;
+}
+
 function appRootTmpAllowed(root) {
   if (!root) return false;
   return !/\.app\/Contents\//.test(`${String(root).replace(/\\/g, '/')}/`);
@@ -90,11 +100,11 @@ function tmpDirCandidates() {
     // ignore
   }
   try {
-    push(path.join(os.homedir(), '.config', 'OnlyKey', 'app-tmp'));
+    push(path.join(os.homedir(), '.config', keybarTmpName('KeyBar', 'OnlyKey'), 'app-tmp'));
   } catch {
     // ignore
   }
-  push(path.join(os.tmpdir(), 'onlykey-app'));
+  push(path.join(os.tmpdir(), keybarTmpName('keybar-app', 'onlykey-app')));
   return dirs;
 }
 
@@ -110,11 +120,11 @@ function tmpDir() {
     // ignore
   }
   try {
-    candidates.push(path.join(os.homedir(), '.config', 'OnlyKey', 'app-tmp'));
+    candidates.push(path.join(os.homedir(), '.config', keybarTmpName('KeyBar', 'OnlyKey'), 'app-tmp'));
   } catch {
     // ignore
   }
-  candidates.push(path.join(os.tmpdir(), 'onlykey-app'));
+  candidates.push(path.join(os.tmpdir(), keybarTmpName('keybar-app', 'onlykey-app')));
 
   for (const dir of candidates) {
     try {
@@ -125,7 +135,7 @@ function tmpDir() {
       // try next
     }
   }
-  return path.join(os.tmpdir(), 'onlykey-app');
+  return path.join(os.tmpdir(), keybarTmpName('keybar-app', 'onlykey-app'));
 }
 
 function trayReadyPath() {

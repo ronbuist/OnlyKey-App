@@ -98,6 +98,13 @@ describe('desktop bootstrap static checks', () => {
     expect(fs.existsSync(path.join(rootDir, 'public', 'keybar', 'keybar-icon.png'))).toBe(true);
   });
 
+  it('KeyBar: on macOS its temp folders are its own, not the official app\'s', () => {
+    const shell = fs.readFileSync(path.join(rootDir, 'desktopBg.cjs'), 'utf8');
+    expect(shell).toContain("return os.platform() === 'darwin' ? keybarName : upstreamName;");
+    expect(shell).not.toMatch(/'\.config', 'OnlyKey', 'app-tmp'/);
+    expect(shell).not.toMatch(/os\.tmpdir\(\), 'onlykey-app'/);
+  });
+
   it('tray icon assets exist', () => {
     for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png']) {
       expect(fs.existsSync(path.join(rootDir, 'resources', 'keybar', icon))).toBe(true);

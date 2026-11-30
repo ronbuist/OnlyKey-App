@@ -34,8 +34,15 @@ function fakeWin(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const realPlatform = process.platform;
+function setPlatform(platform: string) {
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+}
+
 describe('windowVisibility', () => {
   beforeEach(() => {
+    // Upstream's behaviour; KeyBar's macOS menu-bar mode is tested separately below.
+    setPlatform('linux');
     localStorage.clear();
     vi.stubGlobal('nw', {
       App: { startPath: '/tmp', quit: vi.fn() },
@@ -44,7 +51,25 @@ describe('windowVisibility', () => {
   });
 
   afterEach(() => {
+    setPlatform(realPlatform);
     vi.unstubAllGlobals();
+  });
+
+  it('KeyBar (macOS): the page never shows the window by itself', () => {
+    setPlatform('darwin');
+    const win = fakeWin();
+    ensureWindowVisible(win);
+    bindWindowVisibilityHandlers(win);
+    expect(win.show).not.toHaveBeenCalled();
+    expect(win.focus).not.toHaveBeenCalled();
+  });
+
+  it('KeyBar (macOS): forceShowMainWindow shows the window but keeps the Dock icon off', () => {
+    setPlatform('darwin');
+    const win = fakeWin();
+    forceShowMainWindow(win);
+    expect(win.show).toHaveBeenCalledWith(true);
+    expect(win.setShowInTaskbar).not.toHaveBeenCalled();
   });
 
   it('detects --onlykey-dev as a dev runtime', () => {
@@ -80,9 +105,7 @@ describe('windowVisibility', () => {
     expect(win._onlykeySuppressShow).toBe(false);
     expect(setSuppressShow).toHaveBeenCalledWith(false);
     expect(win.restore).toHaveBeenCalled();
-    // KeyBar: on macOS the Dock icon stays off.
-    if (process.platform === 'darwin') expect(win.setShowInTaskbar).not.toHaveBeenCalled();
-    else expect(win.setShowInTaskbar).toHaveBeenCalledWith(true);
+    expect(win.setShowInTaskbar).toHaveBeenCalledWith(true);
     expect(win.show).toHaveBeenCalledWith(true);
     expect(win.focus).toHaveBeenCalled();
   });
