@@ -39,8 +39,10 @@ describe('desktop bootstrap static checks', () => {
     const plist = fs.readFileSync(path.join(rootDir, 'resources', 'osx', 'Info.plist'), 'utf8');
     const dialog = fs.readFileSync(path.join(rootDir, 'src', 'components', 'LoginItemAccessHost.tsx'), 'utf8');
     const shell = fs.readFileSync(path.join(rootDir, 'desktopBg.cjs'), 'utf8');
-    expect(plist).toContain('<key>NSAppleEventsUsageDescription</key>');
-    expect(plist).toContain(purpose);
+    // KeyBar never asks System Events for Login Items (keybarAutostart.cjs), so
+    // its Info.plist has no purpose string for that prompt.
+    expect(plist).not.toContain('<key>NSAppleEventsUsageDescription</key>');
+    expect(shell).toContain('createKeybarAutostart');
     expect(dialog).toContain(purpose);
     expect(dialog).toContain('ConfirmDialog');
     expect(shell).toContain('onlykeyAskLoginItemAccess');

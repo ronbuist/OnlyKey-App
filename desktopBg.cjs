@@ -12,6 +12,7 @@ const path = require('path');
 const os = require('os');
 const userPreferences = require('./userPreferences.cjs');
 const { createLoginAutostart, loginItemLeftover } = require('./loginAutostart.cjs');
+const { createKeybarAutostart } = require('./keybarAutostart.cjs');
 
 const SUPPRESS_SHOW_KEY = 'onlykeySuppressShow';
 const LOGIN_ITEM_EXPLAINED_KEY = 'onlykey.loginItemAccessExplained';
@@ -462,7 +463,18 @@ async function reportLeftoverLoginItems(outcome) {
   }
 }
 
+/** No autostart choice has been stored yet: KeyBar has never run on this Mac (or its data was reset). */
+function isFirstAutostartRun() {
+  try {
+    return localStorage.getItem('autoLaunch') === null;
+  } catch {
+    return false;
+  }
+}
+
 function scheduleMacLoginItemCleanup() {
+  // KeyBar: Login Items belong to the official app; never list or delete them.
+  if (state.autoLaunch && state.autoLaunch.keybar) return;
   if (!osx || isDesktopTestMode() || state.loginItemPromptDismissed) return;
   if (state.macLoginItemCleanupStarted) return;
   if (!state.autoLaunch) return;
@@ -1307,7 +1319,10 @@ async function initTray() {
   const appPath = process.execPath;
   let autoLaunch = null;
   try {
-    autoLaunch = createLoginAutostart({
+    // KeyBar: on macOS its own launch agent, never the official app's
+    // LaunchAgent, Login Items or Dock tiles (see keybarAutostart.cjs).
+    const createAutostart = osx ? createKeybarAutostart : createLoginAutostart;
+    autoLaunch = createAutostart({
       execPath: appPath,
       allowWrites: !isDesktopTestMode(),
     });
@@ -1327,14 +1342,21 @@ async function initTray() {
   );
   if (autoLaunch && !isDesktopTestMode()) {
     try {
-      if (osx) {
+      if (osx && !autoLaunch.keybar) {
         state.macLoginItemsDeferred = deferMacLoginItems;
         if (state.macPreferenceBeforeLoginItems == null && !state.autostartUserSet) {
           state.macPreferenceBeforeLoginItems = !!userPreferences.autoLaunch;
         }
       }
+      // KeyBar does not use Login Items, so nothing waits for System Events.
+      if (autoLaunch.keybar) state.macLoginItemsReady = true;
       await autoLaunch.repair(osx ? { skipLoginItems: true } : undefined);
       if (!trayInitActive()) return;
+      // KeyBar 0.2.0 behaviour: autostart is on after the first launch, until the user turns it off.
+      if (autoLaunch.keybar && autoLaunch.packaged && isFirstAutostartRun()) {
+        await autoLaunch.enable();
+        if (!trayInitActive()) return;
+      }
       const enabled = !!(await autoLaunch.isEnabled());
       if (!trayInitActive()) return;
       // Keep a stored "on" until the visible-window pass can see Login Items.
