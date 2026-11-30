@@ -80,6 +80,15 @@ describe('desktop bootstrap static checks', () => {
     }
   });
 
+  it("KeyBar: Chromium's on-device AI model service is switched off", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+    const args = pkg['chromium-args'];
+    // Chromium uses only the last --disable-features, so keep everything in one.
+    expect(args.match(/--disable-features=/g)).toHaveLength(1);
+    expect(args).toMatch(/--disable-features=\S*\bOptimizationGuideOnDeviceModel\b/);
+    expect(args).toMatch(/--disable-features=\S*\bCalculateNativeWinOcclusion\b/);
+  });
+
   it('tray icon assets exist', () => {
     for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png']) {
       expect(fs.existsSync(path.join(rootDir, 'resources', 'keybar', icon))).toBe(true);
