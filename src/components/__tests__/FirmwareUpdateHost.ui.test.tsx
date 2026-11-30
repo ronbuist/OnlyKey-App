@@ -8,9 +8,11 @@ import {
   useFirmwareUpdateStore,
 } from '../../store/useFirmwareUpdateStore';
 
-const { startAutoCheck, forceShowMainWindow } = vi.hoisted(() => ({
+const { startAutoCheck, forceShowMainWindow, keybarMenuBarOnly } = vi.hoisted(() => ({
   startAutoCheck: vi.fn(async () => undefined),
   forceShowMainWindow: vi.fn(),
+  // Upstream behaviour by default; KeyBar's macOS mode is tested separately.
+  keybarMenuBarOnly: vi.fn(() => false),
 }));
 
 vi.mock('../../store/useFirmwareUpdateStore', async (importOriginal) => {
@@ -25,6 +27,7 @@ vi.mock('../../store/useFirmwareUpdateStore', async (importOriginal) => {
 
 vi.mock('../../desktop/windowVisibility', () => ({
   forceShowMainWindow,
+  keybarMenuBarOnly,
 }));
 
 const win = { id: 1, on: vi.fn(), removeListener: vi.fn() };
@@ -34,6 +37,7 @@ describe('FirmwareUpdateHost', () => {
     resetFirmwareUpdateStoreForTests();
     startAutoCheck.mockClear();
     forceShowMainWindow.mockClear();
+    keybarMenuBarOnly.mockReturnValue(false);
     win.on.mockClear();
     vi.stubGlobal('nw', { Window: { get: () => win } });
     seedDeviceStore({
@@ -131,6 +135,28 @@ describe('FirmwareUpdateHost', () => {
     });
     renderWithProviders(<FirmwareUpdateHost />);
     expect(forceShowMainWindow).toHaveBeenCalledWith(win);
+  });
+
+  it('KeyBar (macOS): does not bring the window forward for new firmware', () => {
+    keybarMenuBarOnly.mockReturnValue(true);
+    seedDeviceStore({
+      isConnected: true,
+      isLocked: false,
+      isWorking: false,
+      isBootloader: false,
+      version: 'v2.1.2 STD',
+      setupOccupiesFirmwarePrompt: false,
+    });
+    useFirmwareUpdateStore.setState({
+      phase: 'available',
+      promptVisible: true,
+      latestVersion: 'v3.0.4-prod',
+      currentVersion: 'v2.1.2 STD',
+    });
+    renderWithProviders(<FirmwareUpdateHost />);
+    expect(forceShowMainWindow).not.toHaveBeenCalled();
+    // The dialog is still there for when the window is opened.
+    expect(screen.getByTestId('firmware-update-dialog')).toBeInTheDocument();
   });
 
   it('starts auto-check after unlock, not while locked', () => {

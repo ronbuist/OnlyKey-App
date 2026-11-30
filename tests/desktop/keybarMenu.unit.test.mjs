@@ -45,6 +45,18 @@ describe('keybarMenu status', () => {
     expect(km.iconKind(duo())).toBe('connected');
   });
 
+  it('turns the icon orange and adds a menu line while newer firmware is available', () => {
+    expect(km.firmwareUpdateLabel(duo({ firmwareUpdate: 'v3.0.5-prodp' }))).toBe('New firmware available (v3.0.5-prodp)\u2026');
+    expect(km.firmwareUpdateLabel(duo({ firmwareUpdate: '3.0.5' }))).toBe('New firmware available (v3.0.5)\u2026');
+    expect(km.firmwareUpdateLabel(duo({ firmwareUpdate: '' }))).toBe('New firmware available\u2026');
+    expect(km.firmwareUpdateLabel(duo())).toBeNull();
+    expect(km.firmwareUpdateLabel({ connected: false, firmwareUpdate: 'v3.0.5' })).toBeNull();
+    expect(km.iconKind(duo({ firmwareUpdate: 'v3.0.5' }))).toBe('update');
+    // Locked still shows the padlock: unlocking comes first.
+    expect(km.iconKind(duo({ locked: true, firmwareUpdate: 'v3.0.5' }))).toBe('locked');
+    expect(km.menuSignature(duo())).not.toBe(km.menuSignature(duo({ firmwareUpdate: 'v3.0.5' })));
+  });
+
   it('changes the signature only when the menu would change', () => {
     expect(km.menuSignature(duo())).toBe(km.menuSignature({ ...duo(), connecting: true }));
     expect(km.menuSignature(duo())).not.toBe(km.menuSignature(duo({ locked: true })));
@@ -90,6 +102,14 @@ describe('buildKeybarMenu', () => {
       'About KeyBar',
       'Quit KeyBar',
     ]);
+  });
+
+  it('the firmware line sits under the status and opens the Firmware tab', () => {
+    const a = actions();
+    const { menu, labels } = km.buildKeybarMenu(fakeNw(), { state: duo({ firmwareUpdate: 'v3.0.5' }), settingsItems: [], actions: a });
+    expect(labels.slice(0, 3)).toEqual(['OnlyKey DUO \u2013 unlocked', 'New firmware available (v3.0.5)\u2026', 'Unlock OnlyKey\u2026']);
+    menu.items.find((item) => item.label === 'New firmware available (v3.0.5)\u2026').click();
+    expect(a.showTab).toHaveBeenCalledWith('firmware');
   });
 
   it('wires the clicks and puts the settings in a submenu', () => {

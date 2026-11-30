@@ -15,7 +15,13 @@ feature below was built again in 6.0's structure.
   `setShowInTaskbar(false)`. Don't use `LSUIElement` in `Info.plist` for this:
   Chromium then crashes at startup, and the release script refuses to build it.
 - **Menu-bar icon shows the key's state:** greyed out with no OnlyKey, a key
-  with a padlock while it is locked, the plain key once it is unlocked.
+  with a padlock while it is locked, the plain key once it is unlocked, and an
+  orange key while newer firmware is available.
+- **New firmware never interrupts you.** 6.0 brings the main window to the
+  front when its check finds newer firmware; KeyBar doesn't. The icon turns
+  orange and the menu gets a line "New firmware available (vX)…" that opens
+  the Firmware tab, where the question is waiting. *Later* in that question
+  turns the icon back.
 - **The menu:** status (e.g. "OnlyKey DUO – locked"), *Unlock OnlyKey…*,
   *Open KeyBar*, shortcuts to Slots, Keys, Backup / Restore, Firmware,
   Preferences, Advanced, Tools and Setup (enabled when that tab is usable),

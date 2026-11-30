@@ -8,6 +8,7 @@
  * PINs or other secrets.
  */
 import { useDeviceStore } from '../store/useDeviceStore';
+import { useFirmwareUpdateStore } from '../store/useFirmwareUpdateStore';
 import { DeviceType } from '../api/device/types';
 import { isUninitializedDevice } from '../api/device/deviceTypeFromStatus';
 
@@ -25,6 +26,17 @@ export interface KeybarTrayState {
   known: boolean;
   /** The last PIN attempt failed: 'incorrect', or 'max-attempts' until the key is replugged. */
   pinProblem: KeybarPinProblem;
+  /**
+   * Newer firmware was found (or downloaded and not yet applied): its version,
+   * or '' when the version is unknown. null when there is nothing new.
+   */
+  firmwareUpdate: string | null;
+}
+
+/** The firmware check found something newer and the user has not dismissed it. */
+export function firmwareUpdateFrom(fw: { phase: string; latestVersion: string | null }): string | null {
+  if (fw.phase !== 'available' && fw.phase !== 'ready') return null;
+  return fw.latestVersion || '';
 }
 
 export type KeybarPinProblem = 'incorrect' | 'max-attempts' | null;
@@ -60,6 +72,7 @@ export function keybarTrayState(): KeybarTrayState {
     duo: s.deviceType === DeviceType.DUO,
     known: s.deviceType !== DeviceType.UNKNOWN,
     pinProblem: pinProblemFrom(s.pinError),
+    firmwareUpdate: firmwareUpdateFrom(useFirmwareUpdateStore.getState()),
   };
 }
 

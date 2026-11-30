@@ -2,6 +2,7 @@
  * KeyBar: the menu-bar menu and icon state (macOS).
  *
  *   OnlyKey DUO – unlocked          (status, not clickable)
+ *   New firmware available (v3.0.5)…  (only then; opens the Firmware tab)
  *   ─────────
  *   Unlock OnlyKey…                 (only while a set-up key is locked)
  *   Open KeyBar
@@ -46,6 +47,7 @@ const NO_DEVICE = Object.freeze({
   duo: false,
   known: false,
   pinProblem: null,
+  firmwareUpdate: null,
 });
 
 /** Accepts whatever the page reported and returns a clean snapshot. */
@@ -61,6 +63,7 @@ function normalizeState(raw) {
     duo: !!raw.duo,
     known: !!raw.known,
     pinProblem: raw.pinProblem === 'incorrect' || raw.pinProblem === 'max-attempts' ? raw.pinProblem : null,
+    firmwareUpdate: typeof raw.firmwareUpdate === 'string' ? raw.firmwareUpdate.slice(0, 40) : null,
   };
 }
 
@@ -103,20 +106,37 @@ function tabEnabled(tab, raw) {
   return isUsable(s);
 }
 
+/** The extra menu line while newer firmware is available, or null. */
+function firmwareUpdateLabel(raw) {
+  const s = normalizeState(raw);
+  if (!s.connected || s.firmwareUpdate === null) return null;
+  const version = s.firmwareUpdate.trim();
+  return version ? `New firmware available (${/^v/i.test(version) ? version : `v${version}`})\u2026` : 'New firmware available\u2026';
+}
+
 /**
  * Which menu-bar icon to show: greyed out while no key is connected (0.2.0),
- * with a padlock while a set-up key is locked, the plain key once unlocked.
+ * with a padlock while a set-up key is locked, orange while newer firmware is
+ * available (instead of opening the window), the plain key otherwise.
  */
 function iconKind(raw) {
   const s = normalizeState(raw);
   if (!s.connected) return 'disconnected';
-  return canUnlock(s) ? 'locked' : 'connected';
+  if (canUnlock(s)) return 'locked';
+  return firmwareUpdateLabel(s) ? 'update' : 'connected';
 }
 
 /** Changes only when something visible in the menu or icon changes. */
 function menuSignature(raw, extra = []) {
   const s = normalizeState(raw);
-  return JSON.stringify([describeState(s), canUnlock(s), TAB_ITEMS.map(([tab]) => tabEnabled(tab, s)), iconKind(s), ...extra]);
+  return JSON.stringify([
+    describeState(s),
+    firmwareUpdateLabel(s),
+    canUnlock(s),
+    TAB_ITEMS.map(([tab]) => tabEnabled(tab, s)),
+    iconKind(s),
+    ...extra,
+  ]);
 }
 
 /**
@@ -126,6 +146,7 @@ function menuSignature(raw, extra = []) {
  * @param {object} opts.state          device snapshot from the page
  * @param {object[]} opts.settingsItems  nw.MenuItems for the App Settings submenu
  * @param {{ unlock: Function, open: Function, showTab: Function, about: Function, quit: Function }} opts.actions
+ *   (the firmware line calls showTab('firmware'))
  * @returns {{ menu: object, labels: string[] }}
  */
 function buildKeybarMenu(nwApi, opts) {
@@ -140,6 +161,8 @@ function buildKeybarMenu(nwApi, opts) {
   const separator = () => menu.append(new nwApi.MenuItem({ type: 'separator' }));
 
   add(new nwApi.MenuItem({ label: describeState(s), enabled: false }));
+  const firmwareLine = firmwareUpdateLabel(s);
+  if (firmwareLine) add(new nwApi.MenuItem({ label: firmwareLine, click: () => actions.showTab('firmware') }));
   separator();
   add(new nwApi.MenuItem({ label: 'Unlock OnlyKey…', enabled: canUnlock(s), click: () => actions.unlock() }));
   add(new nwApi.MenuItem({ label: `Open ${PRODUCT_NAME}`, click: () => actions.open() }));
@@ -166,6 +189,7 @@ module.exports = {
   canUnlock,
   tabEnabled,
   iconKind,
+  firmwareUpdateLabel,
   menuSignature,
   buildKeybarMenu,
 };

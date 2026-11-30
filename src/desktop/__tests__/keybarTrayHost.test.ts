@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDeviceStore } from '../../store/useDeviceStore';
 import { DeviceType } from '../../api/device/types';
-import { keybarShowTab, keybarTrayState, keybarUnlock, pinProblemFrom, registerKeybarTrayHost } from '../keybarTrayHost';
+import { firmwareUpdateFrom, keybarShowTab, keybarTrayState, keybarUnlock, pinProblemFrom, registerKeybarTrayHost } from '../keybarTrayHost';
 
 describe('keybarTrayHost', () => {
   beforeEach(() => {
@@ -28,7 +28,15 @@ describe('keybarTrayHost', () => {
       duo: true,
       known: true,
       pinProblem: null,
+      firmwareUpdate: null,
     });
+  });
+
+  it('reports newer firmware while it is available or downloaded', () => {
+    expect(firmwareUpdateFrom({ phase: 'available', latestVersion: 'v3.0.5-prodp' })).toBe('v3.0.5-prodp');
+    expect(firmwareUpdateFrom({ phase: 'ready', latestVersion: null })).toBe('');
+    expect(firmwareUpdateFrom({ phase: 'idle', latestVersion: 'v3.0.5-prodp' })).toBeNull();
+    expect(firmwareUpdateFrom({ phase: 'up-to-date', latestVersion: 'v3.0.4' })).toBeNull();
   });
 
   it('maps the store PIN error like LockScreen does', () => {

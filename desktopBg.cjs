@@ -738,10 +738,13 @@ function forEachMainWindow(callback) {
 const KEYBAR_TRAY_ICON = 'keybar-tray.png';
 const KEYBAR_TRAY_ICON_DISCONNECTED = 'keybar-tray-disconnected.png';
 const KEYBAR_TRAY_ICON_LOCKED = 'keybar-tray-locked.png';
+const KEYBAR_TRAY_ICON_UPDATE = 'keybar-tray-update.png';
 const KEYBAR_TRAY_ICONS = {
   disconnected: KEYBAR_TRAY_ICON_DISCONNECTED,
   locked: KEYBAR_TRAY_ICON_LOCKED,
   connected: KEYBAR_TRAY_ICON,
+  // Orange, so not a template image: macOS must keep its colour.
+  update: KEYBAR_TRAY_ICON_UPDATE,
 };
 
 function resolveTrayIconPath(fileName = KEYBAR_TRAY_ICON_DISCONNECTED) {
@@ -1430,6 +1433,7 @@ function refreshKeybarTray() {
   state.keybarDeviceState = deviceState;
   const kind = keybarMenu.iconKind(deviceState);
   try {
+    state.tray.iconsAreTemplates = kind !== 'update';
     state.tray.icon = resolveTrayIconPath(KEYBAR_TRAY_ICONS[kind] || KEYBAR_TRAY_ICON);
     state.tray.tooltip = keybarMenu.describeState(deviceState);
   } catch (error) {

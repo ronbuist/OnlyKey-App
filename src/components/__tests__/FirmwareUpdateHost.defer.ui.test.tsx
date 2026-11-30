@@ -34,6 +34,7 @@ vi.mock('../../desktop/firmwareDownload', async (importOriginal) => {
 
 vi.mock('../../desktop/windowVisibility', () => ({
   forceShowMainWindow,
+  keybarMenuBarOnly: () => false,
 }));
 
 const win = { id: 1, on: vi.fn(), removeListener: vi.fn() };

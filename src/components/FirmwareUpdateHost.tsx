@@ -9,7 +9,7 @@ import {
   type FirmwareUpdatePhase,
 } from '../store/useFirmwareUpdateStore';
 import { useDeviceStore } from '../store/useDeviceStore';
-import { forceShowMainWindow } from '../desktop/windowVisibility';
+import { forceShowMainWindow, keybarMenuBarOnly } from '../desktop/windowVisibility';
 import { userPreferences } from '../desktop/userPreferences';
 import FirmwareUpdateDialog from './dialogs/FirmwareUpdateDialog';
 
@@ -86,6 +86,10 @@ const FirmwareUpdateHost: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    // KeyBar (macOS): no window popping up while you work. The menu-bar icon
+    // turns orange and the menu offers "New firmware available…" instead; the
+    // dialog is waiting when the window is opened.
+    if (keybarMenuBarOnly()) return;
     if (!open || typeof nw === 'undefined') return;
     try {
       forceShowMainWindow(nw.Window.get());

@@ -76,7 +76,7 @@ describe('desktop bootstrap static checks', () => {
 
   it('KeyBar menu-bar icons are 36x36 px marked as 144 dpi (18 pt, Retina)', () => {
     // Without the 144 dpi mark macOS draws a 36 px icon at 36 pt: twice the size.
-    for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png']) {
+    for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png', 'keybar-tray-update.png']) {
       const png = fs.readFileSync(path.join(rootDir, 'resources', 'keybar', icon));
       expect(png.readUInt32BE(16), `${icon} width`).toBe(36);
       expect(png.readUInt32BE(20), `${icon} height`).toBe(36);
@@ -113,7 +113,7 @@ describe('desktop bootstrap static checks', () => {
   });
 
   it('tray icon assets exist', () => {
-    for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png']) {
+    for (const icon of ['keybar-tray.png', 'keybar-tray-disconnected.png', 'keybar-tray-locked.png', 'keybar-tray-update.png']) {
       expect(fs.existsSync(path.join(rootDir, 'resources', 'keybar', icon))).toBe(true);
     }
   });
