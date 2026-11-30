@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(import.meta.url);
 const desktopModulePath = path.join(rootDir, 'desktopBg.cjs');
+// KeyBar menu-bar mode is macOS-only: hidden at every launch, close always hides,
+// no Dock icon, KeyBar's own menu. Elsewhere upstream behaviour is unchanged.
+const keybarMac = process.platform === 'darwin';
 
 function createNwMock(options = {}) {
   const listeners = new Map();
@@ -216,6 +219,7 @@ describe('desktopBg.cjs unit', () => {
     desktop.start();
 
     const onClose = listeners.get('close');
+    win.hide.mockClear(); // KeyBar (macOS) already hid the window at launch
     onClose.call(win);
     expect(win.hide).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('onlykeySuppressShow')).toBe('1');
@@ -229,6 +233,7 @@ describe('desktopBg.cjs unit', () => {
     desktop.start();
 
     const onClose = listeners.get('close');
+    win.hide.mockClear(); // KeyBar (macOS) already hid the window at launch
     onClose.call(win, 'quit');
 
     expect(win.hide).not.toHaveBeenCalled();
@@ -248,8 +253,15 @@ describe('desktopBg.cjs unit', () => {
     desktop.start();
 
     const onClose = listeners.get('close');
+    win.hide.mockClear();
     onClose.call(win);
 
+    if (keybarMac) {
+      // KeyBar: a menu-bar app hides on close whatever the setting; Quit is in the menu.
+      expect(win.hide).toHaveBeenCalledTimes(1);
+      expect(desktop.getTestState().quitting).toBe(false);
+      return;
+    }
     expect(desktop.getTestState().quitting).toBe(true);
   });
 
@@ -265,6 +277,21 @@ describe('desktopBg.cjs unit', () => {
       expect(desktop.getTestState().ownsTray).toBe(true);
       expect(tray.menu).toBeTruthy();
     }, { timeout: 2000 });
+
+    if (keybarMac) {
+      // KeyBar's menu: Open KeyBar takes the same show path as Show OnlyKey App.
+      const labels = desktop.getTestState().menuLabels;
+      expect(labels).toEqual(expect.arrayContaining(['Open KeyBar', 'App Settings', 'About KeyBar', 'Quit KeyBar']));
+      expect(labels).not.toContain('Show OnlyKey App');
+      const openItem = [...menuItems].reverse().find((item) => item.label === 'Open KeyBar');
+      openItem.click();
+      desktop.showMainWindow();
+      await vi.waitFor(() => {
+        expect(win.show).toHaveBeenCalledWith(true);
+        expect(win.focus).toHaveBeenCalled();
+      }, { timeout: 1000 });
+      return;
+    }
 
     const showItem = menuItems.find((item) => item.label === 'Show OnlyKey App');
     expect(showItem?.click).toBeTypeOf('function');
@@ -461,7 +488,12 @@ describe('desktopBg.cjs unit', () => {
     expect(localStorage.getItem('onlykeySuppressShow')).toBeNull();
     expect(win.show).toHaveBeenCalledWith(true);
     expect(win.focus).toHaveBeenCalled();
-    expect(win.setShowInTaskbar).toHaveBeenCalledWith(true);
+    if (keybarMac) {
+      // KeyBar: the window opens without bringing the Dock icon back.
+      expect(win.setShowInTaskbar).not.toHaveBeenCalledWith(true);
+    } else {
+      expect(win.setShowInTaskbar).toHaveBeenCalledWith(true);
+    }
   });
 
   it('stays in the tray when a second launch is autostart --hidden', () => {
